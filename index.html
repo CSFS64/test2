@@ -11,7 +11,7 @@
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
 
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
   
   <script>
     (function () {
@@ -133,12 +133,12 @@
     </div>
   
     <div class="geo-form">
-      <input id="geo-input" type="text" inputmode="decimal"
-             placeholder="例如：48.25292, 37.22646" />
+      <div class="glass-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg><input id="geo-input" aria-label="纬度、经度" aria-describedby="geo-hint" type="text" inputmode="text"
+             placeholder="纬度, 经度" /></div>
       <button id="geo-go" class="geo-go">前往</button>
     </div>
   
-    <div class="geo-hint">输入坐标，前往指定区域</div>
+    <div class="geo-hint" id="geo-hint" aria-live="polite">输入坐标，前往指定区域</div>
   </div>
 
   <!-- Ruler 面板 -->
@@ -149,7 +149,7 @@
     </div>
     <div class="ruler-body">
       <p class="hint">左键添加测量点，再次点击第一个点闭合以测量面积，测量点可以拖动</p>
-      <div class="ruler-stats">
+      <div class="ruler-stats" aria-live="polite">
         <div class="stat">
           <div class="num" id="ruler-distance">0.00</div>
           <div class="label">距离, km</div>
@@ -196,10 +196,10 @@
     </div>
     <div class="draw-actions" aria-label="绘图操作">
 
-        <button id="draw-undo" title="撤销" aria-label="撤销"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5-5 5 5 5M4 10h10a5 5 0 0 1 0 10"/></svg></button>
-        <button id="draw-clear" title="清除所有" aria-label="清除所有"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 10v7m4-7v7"/></svg></button>
-        <button id="draw-export" title="导出.png" aria-label="导出.png"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></button>
-        <button id="draw-share" title="分享.GeoJSON" aria-label="分享.GeoJSON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12h8M10 8l3-3a4 4 0 0 1 6 6l-3 3m-2 2-3 3a4 4 0 0 1-6-6l3-3"/></svg></button>
+        <button id="draw-undo" title="撤销" aria-label="撤销"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5-5 5 5 5M4 10h10a5 5 0 0 1 0 10"/></svg><span>撤销</span></button>
+        <button id="draw-clear" title="清除所有" aria-label="清除所有"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 10v7m4-7v7"/></svg><span>清空</span></button>
+        <button id="draw-export" title="导出.png" aria-label="导出.png"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>导出</span></button>
+        <button id="draw-share" title="分享.GeoJSON" aria-label="分享.GeoJSON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12h8M10 8l3-3a4 4 0 0 1 6 6l-3 3m-2 2-3 3a4 4 0 0 1-6-6l3-3"/></svg><span>分享</span></button>
     </div>
   </div>
 
@@ -212,7 +212,7 @@
   <script src="assets/mgrs.js?v=1"></script>
   <script src="https://unpkg.com/leaflet-image/leaflet-image.js"></script>
 
-  <script src="main.js?v=4"></script>
-  <script type="module" src="assets/glass-loader.js?v=4"></script>
+  <script src="main.js?v=5"></script>
+  <script type="module" src="assets/glass-loader.js?v=5"></script>
 </body>
 </html>
