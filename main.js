@@ -2586,27 +2586,52 @@ touchPanBtn?.addEventListener('click',()=>setTouchDraw(false));
 touchDrawBtn?.addEventListener('click',()=>setTouchDraw(true));
 touchLayout.addEventListener('change',()=>{if(!touchLayout.matches)setTouchDraw(false);});
 function pointerLL(e){return map.mouseEventToLatLng(e);}
+function inkStart(id,point){
+  if(touchPointer!==null)return false;
+  touchPointer=id;onDownRight({latlng:pointerLL(point),originalEvent:{button:2}});return true;
+}
+function inkMove(point){onMoveRight({latlng:pointerLL(point)});}
+function inkEnd(point){
+  inkMove(point);touchPointer=null;onUpRight({latlng:pointerLL(point)});syncTouchMapGestures();
+}
+function inkTarget(e){return drawActive&&touchDrawEnabled&&strokeMode()&&!e.target.closest?.('.leaflet-control,.leaflet-popup,.leaflet-note');}
+// Touch Events are handled directly because Leaflet/browser pointer-to-touch synthesis can
+// cancel a captured PointerEvent when the map's gesture recognizer sees the same touch.
+mapHost.addEventListener('touchstart',e=>{
+  if(!inkTarget(e))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(e.touches.length!==1){cancelTouchStroke();return;}
+  const t=e.changedTouches[0];if(t)inkStart(t.identifier,t);
+},{capture:true,passive:false});
+mapHost.addEventListener('touchmove',e=>{
+  if(touchPointer===null||!touchDrawEnabled)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(e.touches.length!==1){cancelTouchStroke();return;}
+  const t=Array.from(e.changedTouches).find(t=>t.identifier===touchPointer);if(t)inkMove(t);
+},{capture:true,passive:false});
+mapHost.addEventListener('touchend',e=>{
+  if(touchPointer===null)return;
+  const t=Array.from(e.changedTouches).find(t=>t.identifier===touchPointer);if(!t)return;
+  e.preventDefault();e.stopImmediatePropagation();inkEnd(t);
+},{capture:true,passive:false});
+mapHost.addEventListener('touchcancel',()=>{cancelTouchStroke();syncTouchMapGestures();},{capture:true,passive:false});
+// Stylus pointer events are distinct from touchscreen touch events.
 mapHost.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='mouse'||!drawActive||!touchDrawEnabled||!strokeMode()||e.target.closest('.leaflet-control,.leaflet-popup,.leaflet-note'))return;
-  if(!e.isPrimary||touchPointer!==null){e.preventDefault();return;}
-  e.preventDefault();e.stopImmediatePropagation();touchPointer=e.pointerId;
-  try{mapHost.setPointerCapture(e.pointerId)}catch{}
-  onDownRight({latlng:pointerLL(e),originalEvent:{button:2}});
+  if(e.pointerType!=='pen'||!inkTarget(e)||!e.isPrimary||touchPointer!==null)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(inkStart(e.pointerId,e)){try{mapHost.setPointerCapture(e.pointerId)}catch{}}
 },true);
 mapHost.addEventListener('pointermove',e=>{
-  if(e.pointerId!==touchPointer)return;
-  e.preventDefault();e.stopImmediatePropagation();
-  onMoveRight({latlng:pointerLL(e)});
+  if(e.pointerType!=='pen'||e.pointerId!==touchPointer)return;
+  e.preventDefault();e.stopImmediatePropagation();inkMove(e);
 },true);
 mapHost.addEventListener('pointerup',e=>{
-  if(e.pointerId!==touchPointer)return;
-  e.preventDefault();e.stopImmediatePropagation();
-  onMoveRight({latlng:pointerLL(e)});touchPointer=null;
-  onUpRight({latlng:pointerLL(e)});syncTouchMapGestures();
+  if(e.pointerType!=='pen'||e.pointerId!==touchPointer)return;
+  e.preventDefault();e.stopImmediatePropagation();inkEnd(e);
   try{if(mapHost.hasPointerCapture(e.pointerId))mapHost.releasePointerCapture(e.pointerId)}catch{}
 },true);
 for(const event of ['pointercancel','lostpointercapture'])mapHost.addEventListener(event,e=>{
-  if(e.pointerId===touchPointer){cancelTouchStroke();syncTouchMapGestures();}
+  if(e.pointerType==='pen'&&e.pointerId===touchPointer){cancelTouchStroke();syncTouchMapGestures();}
 },true);
 window.addEventListener('blur',()=>{cancelTouchStroke();syncTouchMapGestures();});
 const vv=window.visualViewport;

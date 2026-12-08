@@ -100,8 +100,13 @@ try{
   assert.equal(await mobile.locator('#map').evaluate(el=>el.classList.contains('touch-ink')),true);
   const cdp=await mobile.context().newCDPSession(mobile);
   const touch=async(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]});
-  await touch('touchStart',100,150);await touch('touchMove',145,190);await touch('touchEnd',145,190);
-  assert.ok(await mobile.evaluate(()=>shapes.length>0),'touch drawing must add a shape');
+  const target=await mobile.evaluate(()=>document.elementFromPoint(100,150)?.closest('#map')!==null);
+  assert.ok(target,'touch test starts on map, not a panel');
+  const count=await mobile.evaluate(()=>shapes.length);
+  await touch('touchStart',100,150);
+  await mobile.waitForFunction(()=>drawing&&!!tempLayer,{}, {timeout:5000});
+  await touch('touchMove',145,190);await touch('touchEnd',145,190);
+  await mobile.waitForFunction(n=>shapes.length>n,count,{timeout:5000});
   await mobile.locator('#touch-pan').tap();assert.equal(await mobile.locator('#map').evaluate(el=>el.classList.contains('touch-ink')),false);
   await mobile.locator('#close-draw-panel').tap();
   await mobile.setViewportSize({width:320,height:568});for(const sel of ['.logo-bar','.control-panel','#sidebar'])await checkBounds(sel);
