@@ -33,3 +33,6 @@ The statistics panel adds a Chinese SBS archive with a source-labelled historica
 
 ### SBS archive range and export
 The date selector supports latest archived report, today, yesterday, trailing 30 days (inclusive), and custom inclusive dates in Europe/Kyiv. Revisions are deduplicated by scope and date; final records take precedence over snapshots. Missing days are indicated as incomplete coverage, and null values are never treated as zero. CSV is UTF-8 BOM and contains dated rows; JSON exports the selected original records and coverage. No hourly fetch is enabled yet: the inspected public report responses display inconsistent old dates and a stable authorized source has not been verified.
+
+### Public aggregate synchronization candidate
+Official responses establish UTC day bounds. The workflow dry-runs on the development branch and schedules once per hour on main after release. It validates report dates, source timestamps, category totals, and merges same-day revisions into one record. A separate sbs-cache branch is read from GitHub's raw file service with local fallback; this avoids token commits needing a Pages rebuild. No individual unit API is configured. Existing unit links remain. Actual runner access and raw-cache reachability require testing.

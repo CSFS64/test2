@@ -1,5 +1,5 @@
 // SBS published statistical archive. No private endpoints or live combat feed.
-import {kyivDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-utils.js';
+import {utcDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-utils.js';
 (() => {
   const panel=document.getElementById('info-panel'),territory=document.getElementById('info-content'),sbs=document.getElementById('sbs-content'),report=document.getElementById('sbs-report'),scope=document.getElementById('sbs-scope');
   if(!panel||!territory||!sbs||!report||!scope)return;
@@ -20,10 +20,11 @@ import {kyivDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-uti
     ['1-cus','第1无人系统中心',0,'en/']
   ];
   const labels={personnel:'人员',drone_launch:'无人机起飞点',antennas:'天线',sam:'防空导弹及弹炮合一系统',aircraft:'飞机及直升机',vessels:'舰船',power:'能源设施',radar:'雷达、电子侦察及通信系统',ew:'电子战系统',mobile_ew_radar:'车载及便携式雷达、电子战设备',fixed_wing:'固定翼无人机',shahed:'沙赫德及 Gerbera 无人机',tanks:'坦克',afv:'装甲战斗车辆及输送车',guns:'火炮及榴弹炮',spg:'自行火炮',mortars:'迫击炮',mlrs:'多管火箭炮',vehicles:'运输、工程及特种车辆、油罐车',motorcycles:'摩托车及军用越野车',depots:'弹药、燃料及装备仓库',strategic:'战略基础设施',tactical:'战术基础设施',shelters:'掩体及工事',network:'网络设备及摄像头',multirotor:'多旋翼无人机',ugv:'无人地面车辆',other:'其他'};
+  Object.assign(labels,{"class_1":"坦克","class_2":"装甲战斗车辆及输送车","class_3":"火炮及榴弹炮","class_4":"自行火炮","class_5":"多管火箭炮","class_6":"迫击炮","class_7":"运输、工程及特种车辆、油罐车","class_8":"雷达及瞄准系统（工事）","class_9":"雷达、电子侦察及通信系统","class_10":"电子战系统（工事）","class_11":"电子战系统（设备）","class_12":"电子战系统（车辆）","class_13":"天线","class_14":"网络设备","class_15":"人员","class_16":"战略基础设施","class_17":"战术基础设施","class_18":"摩托车","class_19":"军用越野车","class_20":"仓库","class_21":"掩体","class_22":"防护工事","class_23":"无人机起飞点","class_24":"多旋翼无人机","class_25":"固定翼无人机","class_26":"无人地面车辆","class_27":"摄像头","class_28":"其他","class_29":"直升机","class_30":"沙赫德无人机","class_31":"Gerbera 无人机","class_32":"防空导弹及弹炮合一系统","class_33":"高射炮","class_34":"防空系统","class_35":"无人航空系统维护设备","class_36":"便携式多管火箭炮","class_37":"无人机控制点","class_38":"前线弹药仓库","class_39":"前线燃料仓库","class_40":"前线物资仓库","class_41":"飞机","class_42":"舰船","class_43":"能源节点"});
   const create=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
   const fmt=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('zh-CN'):'—';
   const link=(label,url)=>{const a=create('a','sbs-report-link',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
-  let chosen='all',archive=null,request=null,active=false,period='latest',customFrom=kyivDate(),customTo=kyivDate();
+  let chosen='all',archive=null,request=null,active=false,loadedAt=0,period='latest',customFrom=utcDate(),customTo=utcDate();
   const buttons=new Map();
   for(const [id,name,icon] of units){
     const button=create('button','sbs-unit',undefined);button.type='button';button.dataset.unit=id;button.setAttribute('aria-label',name);button.setAttribute('aria-pressed',String(id==='all'));
@@ -41,7 +42,7 @@ import {kyivDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-uti
     report.replaceChildren();
     const unit=units.find(u=>u[0]===chosen);
     const records=(archive?.records||[]).filter(r=>r.scope===chosen).sort((a,b)=>b.date.localeCompare(a.date));
-    const today=kyivDate();
+    const today=utcDate();
     const select=create('select','sbs-period');select.setAttribute('aria-label','统计日期范围');
     for(const [id,label] of [['latest','最新档案'],['today','今天'],['yesterday','前一天'],['last30','过去30天'],['custom','自定义时间段']]){
       const o=create('option','',label);o.value=id;o.selected=id===period;select.append(o);
@@ -68,15 +69,18 @@ import {kyivDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-uti
     const found=selection.records,partial=found.length<selection.days||found.some(r=>r.status!=='final');
     const result=aggregate(found);
     const meta=create('div','sbs-meta');
-    meta.append(create('span','','统计日期：'+(from===to?from:from+' 至 '+to)),create('span','','日期口径：Europe/Kyiv'),create('span','','档案覆盖：'+found.length+' / '+selection.days+' 天'));
+    meta.append(create('span','','统计日期：'+(from===to?from:from+' 至 '+to)),create('span','','日期口径：UTC'),create('span','','档案覆盖：'+found.length+' / '+selection.days+' 天'));
     const updates=found.map(r=>r.sourceUpdatedAt).filter(Boolean).sort();
     meta.append(create('span','','来源最后更新：'+(updates.at(-1)||'未提供')));
     const imports=found.map(r=>r.importedAt||r.importedDate).filter(Boolean).sort();
     meta.append(create('span','','档案导入：'+(imports.at(-1)||'未提供')));
-    if(partial)meta.append(create('span','sbs-status','仅汇总现有记录；包含缺失日期或历史快照，非今日实时或最终结算数据'));
+    if(partial)meta.append(create('span','sbs-status',found.length<selection.days?'仅汇总现有记录；含缺失日期':'来源快照，官方可能继续修订，非最终结算数据'));
+    if(archive.sync)meta.append(create('span','','最后成功同步：'+(archive.sync.lastSuccessfulSyncAt||'未成功')),create('span','','同步状态：'+({ok:'正常',partial:'部分更新失败',error:'读取失败，保留旧数据'}[archive.sync.status]||'未知')));
+    else meta.append(create('span','','同步状态：本地档案（自动同步未验证）'));
     report.append(meta);
     const top=create('div','sbs-metrics sbs-two');top.append(cell('命中目标',result.summary.hit),cell('其中摧毁',result.summary.destroyed));
     const bottom=create('div','sbs-metrics sbs-three');bottom.append(cell('人员伤亡',result.summary.personnel),cell('其中死亡',result.summary.killed),cell('其中受伤',result.summary.wounded));report.append(top,bottom);
+    if(result.summary.strike!==null||result.summary.recon!==null){const flights=create('div','sbs-metrics sbs-two');flights.append(cell('打击出动架次',result.summary.strike),cell('侦察出动架次',result.summary.recon));report.append(flights);}
     const exports=create('div','sbs-export');
     for(const format of ['CSV','JSON']){
       const button=create('button','', '导出 '+format);button.type='button';
@@ -92,10 +96,10 @@ import {kyivDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-uti
     const tbody=create('tbody');for(const row of result.rows){if(!labels[row[0]])continue;const tr=create('tr');tr.append(create('th','',labels[row[0]]),create('td','',fmt(row[1])),create('td','',fmt(row[2])));tbody.append(tr)}table.append(tbody);report.append(table,link('查看统计来源',archive.source));
   }
   async function load(){
-    if(archive||request)return;
-    request=fetch('assets/sbs/archive.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('archive');return r.json()});
+    if(request||archive&&Date.now()-loadedAt<60000)return;
+    request=(async()=>{for(const url of ['https://raw.githubusercontent.com/CSFS64/test2/sbs-cache/archive.json','assets/sbs/archive.json']){try{const r=await fetch(url,{cache:'no-cache',signal:AbortSignal.timeout(5000)});if(!r.ok)continue;const a=await r.json();if(a.schema===1&&Array.isArray(a.records)&&a.source==='https://sbs-group.army/en/subdivision/usf_grouping/?period=daily')return a}catch{}}throw Error('archive')})();
     render();
-    try{const data=await request;if(data.schema!==1||!Array.isArray(data.records)||data.source!=='https://sbs-group.army/en/subdivision/usf_grouping/?period=daily')throw Error('schema');archive=data;}catch{archive=null;}finally{request=null;if(active)render();}
+    try{const data=await request;if(data.schema!==1||!Array.isArray(data.records)||data.source!=='https://sbs-group.army/en/subdivision/usf_grouping/?period=daily')throw Error('schema');archive=data;loadedAt=Date.now();}catch{/* Keep last readable archive */}finally{request=null;if(active)render();}
   }
   const tabs=[...panel.querySelectorAll('[data-stats-view]')];
   for(const tab of tabs)tab.addEventListener('click',()=>{

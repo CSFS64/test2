@@ -8,10 +8,7 @@ export function shiftDay(s,offset){
   if(!validDate(s))throw Error('Invalid date');
   const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10);
 }
-export function kyivDate(now=new Date()){
-  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(p=>[p.type,p.value]));
-  return parts.year+'-'+parts.month+'-'+parts.day;
-}
+export function utcDate(now=new Date()){return now.toISOString().slice(0,10);}
 export function rangeFor(period,today,customFrom,customTo,latest){
   if(period==='latest')return {from:latest||today,to:latest||today};
   if(period==='yesterday'){const d=shiftDay(today,-1);return {from:d,to:d}}
@@ -34,7 +31,7 @@ export function selectRecords(records,scope,from,to){
   }
   return {valid:true,days,records:[...unique.values()].sort((a,b)=>a.date.localeCompare(b.date))};
 }
-const SUM_KEYS=['hit','destroyed','personnel','killed','wounded'];
+const SUM_KEYS=['hit','destroyed','personnel','killed','wounded','strike','recon'];
 const sum=values=>values.length&&values.every(validCount)?values.reduce((a,b)=>a+b,0):null;
 export function aggregate(records){
   const summary=Object.fromEntries(SUM_KEYS.map(k=>[k,sum(records.map(r=>r.summary?.[k]))]));
@@ -47,9 +44,10 @@ const csvField=x=>'"'+String(x??'').replaceAll('"','""')+'"';
 export function exportCsv(records,labels,source){
   const lines=[['date','scope','status','category','label_zh','hit','destroyed','wounded','source_updated_at','imported_at','source']];
   for(const r of records){
-    const meta=[r.sourceUpdatedAt,r.importedAt||r.importedDate,source];
+    const meta=[r.sourceUpdatedAt,r.importedAt||r.importedDate,r.source||source];
     lines.push([r.date,r.scope,r.status,'total','命中目标',r.summary.hit,r.summary.destroyed,null,...meta]);
-    for(const [k,hit,destroyed] of r.rows||[])lines.push([r.date,r.scope,r.status,k,labels[k]||k,hit,destroyed,k==='personnel'?r.summary.wounded:null,...meta]);
+    for(const [key,label] of [['strike','打击出动架次'],['recon','侦察出动架次']])if(validCount(r.summary[key]))lines.push([r.date,r.scope,r.status,key,label,r.summary[key],null,null,...meta]);
+    for(const [k,hit,destroyed] of r.rows||[])lines.push([r.date,r.scope,r.status,k,labels[k]||k,hit,destroyed,(k==='personnel'||k==='class_15')?r.summary.wounded:null,...meta]);
   }
   return '\ufeff'+lines.map(row=>row.map(csvField).join(',')).join('\r\n')+'\r\n';
 }
