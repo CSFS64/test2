@@ -21,7 +21,7 @@ function refresh() {
     if(!ids.has(e))ids.set(e,++nextId);
     e.setAttribute('data-glass-host','');
     const button=e.matches('button,.btn');
-    // Keep scrollable panels clipped; use upstream on top-level fixed controls instead.
+    // Keep native panel scrolling and allow the renderer to enhance visible hosts.
     const dark=document.body.classList.contains('map-page');
     return createPortal(<GlassLayer material="clear" tint={dark ? (button ? .55 : .78) : .85}
       blur={button?0:3} pull={false} swell={button} live={false}

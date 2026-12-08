@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:glass": "esbuild glass/adapter.tsx --bundle --format=esm --target=es2020 --minify --outfile=assets/glass-bundle.js",
-    "check": "node --check main.js && node --check assets/glass-loader.js && node scripts/update-dates.mjs --check",
+    "build:glass": "esbuild glass/adapter.tsx --bundle --jsx=automatic --format=esm --target=es2020 --minify --outfile=assets/glass-bundle.js",
+    "check": "node --check main.js && node --check assets/glass-loader.js && node scripts/update-dates.mjs --check && node --test tests/*.test.mjs",
     "update:dates": "node scripts/update-dates.mjs"
   },
   "dependencies": {

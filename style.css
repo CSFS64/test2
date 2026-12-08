@@ -138,4 +138,5 @@
 /* Original GlassLayer relies on a positioned, isolated host; controls keep their original click targets. */
 [data-glass-host]{isolation:isolate}
 .control-panel button,.icon,.close-btn,.draw-tool,.draw-actions button,#today-button,.geo-go,.bm-item{position:relative}
-[data-glass-host][data-glass-ready]{overflow:visible}
+/* Preserve panel scrolling and the sidebar's viewport limits. */
+.control-panel button[data-glass-ready],.icon[data-glass-ready],.close-btn[data-glass-ready],.draw-tool[data-glass-ready],.draw-actions button[data-glass-ready]{overflow:visible}
