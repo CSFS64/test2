@@ -1070,9 +1070,12 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         // The surface has no box yet (it is still being placed): the glass waits for it.
         if (goal && !live) return (moving = true)
         // One spring, both ways: turned round half way, it carries on from where it is at the speed it has.
-        const spring = goal
-          ? { omega: (2 * Math.PI) / Math.max(quick() ? QUICK.menu.open : MENU.open, 0.05), zeta: 1 - clamp(MENU.openBounce, 0, 0.95) }
-          : { omega: (2 * Math.PI) / Math.max(quick() ? QUICK.menu.close : MENU.close, 0.05), zeta: 1 - clamp(MENU.closeBounce, 0, 0.95) }
+        // Kalyna: normal opens/closes keep the original kit tempo. When changing tools,
+        // shorten only the period of the same analytic spring, never its shape or damping.
+        const switching = content?.dataset.popupPace === 'switch'
+        const period = goal ? (quick() ? QUICK.menu.open : MENU.open) : (quick() ? QUICK.menu.close : MENU.close)
+        const pace = switching ? (goal ? 0.72 : 0.58) : 1
+        const spring = { omega: (2 * Math.PI) / Math.max(period * pace, 0.05), zeta: 1 - clamp(goal ? MENU.openBounce : MENU.closeBounce, 0, 0.95) }
         moving = stepSpring(open, goal, spring, dt)
         stepItems(goal, dt, false)
         // Back on the control, as good as still: the popup leaves.
@@ -1278,6 +1281,10 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         const s = shape()
         if (!s) return null
         carry(s)
+        // The persistent map rail already paints the anchor. For its grow surface,
+        // keep this view for the upstream spring and live content, but never duplicate
+        // the shape in the anchor canvas: the panel canvas draws the entire outline.
+        if (grows && content?.hasAttribute('data-popup-single-canvas')) return null
         if (s.onPanel || (s.grow && s.parted && panelDrawn)) return null
         const { a } = s
         // A morphing control is thrown up when its surface comes back (or goes out, thrown the other way): its canvas leaves room for the furthest that throw can go.
@@ -1512,7 +1519,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         const x0 = s.seam.left - L
         const y0 = s.seam.top - T
         // (A morphing surface lies over the control and draws it too: nothing is cut out.)
-        write(canvas, 'clip-path', s.parted || s.morph ? '' : `path(evenodd,"M0 0H${box.W}V${box.H}H0Z M${x0} ${y0}H${s.seam.right - L}V${s.seam.bottom - T}H${x0}Z")`)
+        write(canvas, 'clip-path', s.parted || s.morph || (s.grow && el.hasAttribute('data-popup-single-canvas')) ? '' : `path(evenodd,"M0 0H${box.W}V${box.H}H0Z M${x0} ${y0}H${s.seam.right - L}V${s.seam.bottom - T}H${x0}Z")`)
         // The surface's drop shadow is CSS, the card's own from the start: it follows the surface
         // as it swells out of the control.
         if (cardShadow && s.blob) {

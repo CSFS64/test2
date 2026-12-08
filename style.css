@@ -747,3 +747,10 @@ button[aria-busy=true]{opacity:.55;cursor:progress}
 .map-page [data-popup-anchor]>canvas{opacity:.38!important;pointer-events:none!important}
 [data-popup-native][data-glass-off]{overflow:clip!important}
 [data-popup-native][data-glass-off]>.popup-live-content{opacity:1!important;clip-path:none!important;filter:none!important}
+
+/* V9.3: one continuous canvas, no square seam at a permanent rounded dock button.
+   During motion, the original dock and timeline remain above the traveling glass,
+   so live SVG/labels are never painted over. */
+.map-page [data-popup-anchor]>canvas{opacity:0!important}
+.map-page:has([data-popup-native]:is([data-motion=opening],[data-motion=closing])) :is(#sidebar,.control-panel){z-index:1003}
+.map-page [data-popup-single-canvas]>canvas{clip-path:none!important}
