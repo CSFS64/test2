@@ -11,14 +11,14 @@
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
 
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=2" />
   
   <script>
     (function () {
       try {
         const usp = new URLSearchParams(location.search);
         const isEmbed = usp.has('embed') || usp.get('autoShow') === '1';
-        if (isEmbed) return;
+        if (isEmbed || /(?:^|\/)preview(?:\/|$)/.test(location.pathname)) return;
   
         const s = document.createElement('script');
         s.src = 'https://kalyna.homes/assets/hub-banner.js';
@@ -72,27 +72,25 @@
       <button type="button" id="btn-trench" class="icon" title="图层" aria-label="图层"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h5l3-9h3l3 9h4M3 21h18"/></svg></button>
     </div></div>
   </nav>
-  <div class="top-panel">
+  <header class="top-panel" aria-label="地图与历史日期">
       <div class="logo-bar">
         <img src="images/LOGO.png" alt="Logo" class="logo" />
-        <span class="brand-name">Kalyna<br>Battle Map</span>
+        <span class="brand-name"><strong>Kalyna</strong><span>BATTLE MAP</span></span>
       </div>
     
-      <div class="divider"></div>
-    
-      <div class="control-panel">
+      <div class="control-panel" aria-label="历史日期导航">
         <button type="button" id="prev-day" class="" title="上一更新日" aria-label="上一更新日"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
         <div id="current-date" aria-live="polite">—</div>
         <button type="button" id="next-day" class="" title="下一更新日" aria-label="下一更新日"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
         <button type="button" id="open-calendar" class="" title="选择日期" aria-label="选择日期"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></button>
         <button type="button" id="jump-latest" class="" title="最新日期" aria-label="最新日期"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 7-7 7m8-14 7 7-7 7"/></svg></button>
       </div>
-    </div>
+  </header>
 
   <!-- 日历弹窗 -->
   <div id="calendar-popup" class="hidden">
     <div class="calendar-header">
-      <strong>Calendar</strong>
+      <strong>历史日期</strong>
       <button id="close-calendar" class="close-btn" type="button" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <input type="date" id="date-picker" aria-label="历史日期" />
@@ -102,7 +100,7 @@
   <!-- 每日更新面板 -->
   <div id="update-panel" class="hidden">
     <div class="update-header">
-      <strong>更新概要（点击跳转）</strong>
+      <strong>更新概要</strong>
       <button id="close-update-panel" class="close-btn" type="button" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div id="update-list" class="update-list">
@@ -138,7 +136,7 @@
   <!-- Ruler 面板 -->
   <div id="ruler-panel" class="hidden">
     <div class="update-header">
-      <strong>Ruler</strong>
+      <strong>测量</strong>
       <button id="close-ruler-panel" class="close-btn" type="button" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="ruler-body">
@@ -159,37 +157,41 @@
   <!-- 绘图面板 -->
   <div id="draw-panel" class="hidden">
     <div class="update-header">
-      <strong>Draw</strong>
-      <div class="draw-actions">
-        <button id="draw-undo" title="撤销"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5-5 5 5 5M4 10h10a5 5 0 0 1 0 10"/></svg></button>
-        <button id="draw-clear" title="清除所有"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 10v7m4-7v7"/></svg></button>
-        <button id="draw-export" title="导出.png"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></button>
-        <button id="draw-share" title="分享.GeoJSON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12h8M10 8l3-3a4 4 0 0 1 6 6l-3 3m-2 2-3 3a4 4 0 0 1-6-6l3-3"/></svg></button>
+      <strong>绘图</strong>
         <button id="close-draw-panel" class="close-btn" type="button" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
-      </div>
     </div>
   
     <div class="draw-toolbar">
-      <div class="tool-row">
-        <button class="draw-tool" data-tool="pen"   title="画笔"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20H4v-4Z"/></svg></button>
-        <button class="draw-tool" data-tool="note" title="批注"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13l-4 4H4V4Zm4 5h8m-8 4h6"/></svg></button>
-        <button class="draw-tool" data-tool="erase" title="橡皮（左键点击删除）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 14 9-10 7 7-9 10H7l-3-4v-3Zm6-6 7 7"/></svg></button>
-        <button class="draw-tool" data-tool="line"  title="直线"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4"/></svg></button>
-        <button class="draw-tool" data-tool="arrow" title="箭头"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M9 5h10v10"/></svg></button>
-        <button class="draw-tool" data-tool="rect"  title="矩形"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button>
-        <button class="draw-tool" data-tool="circle" title="圆形"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button>
+      <span class="field-label">工具</span>
+      <div class="tool-row draw-tool-row">
+        <button class="draw-tool" data-tool="pen"   title="画笔" aria-label="画笔"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20H4v-4Z"/></svg></button>
+        <button class="draw-tool" data-tool="note" title="批注" aria-label="批注"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13l-4 4H4V4Zm4 5h8m-8 4h6"/></svg></button>
+        <button class="draw-tool" data-tool="erase" title="橡皮（左键点击删除）" aria-label="橡皮（左键点击删除）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 14 9-10 7 7-9 10H7l-3-4v-3Zm6-6 7 7"/></svg></button>
+        <button class="draw-tool" data-tool="line"  title="直线" aria-label="直线"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4"/></svg></button>
+        <button class="draw-tool" data-tool="arrow" title="箭头" aria-label="箭头"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M9 5h10v10"/></svg></button>
+        <button class="draw-tool" data-tool="rect"  title="矩形" aria-label="矩形"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button>
+        <button class="draw-tool" data-tool="circle" title="圆形" aria-label="圆形"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button>
       </div>
   
+      <span class="field-label">颜色</span>
       <div class="tool-row">
         <div class="draw-color-palette" id="draw-colors">
           <!-- 由 JS 注入颜色块 -->
         </div>
       </div>
   
-      <div class="tool-row">
+      <div class="tool-row weight-row">
+        <label class="field-label" for="draw-weight">粗细</label>
         <input id="draw-weight" aria-label="画笔粗细" type="range" min="1" max="12" value="3" />
         <span id="draw-weight-val">3</span>
       </div>
+    </div>
+    <div class="draw-actions" aria-label="绘图操作">
+
+        <button id="draw-undo" title="撤销" aria-label="撤销"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5-5 5 5 5M4 10h10a5 5 0 0 1 0 10"/></svg></button>
+        <button id="draw-clear" title="清除所有" aria-label="清除所有"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 10v7m4-7v7"/></svg></button>
+        <button id="draw-export" title="导出.png" aria-label="导出.png"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></button>
+        <button id="draw-share" title="分享.GeoJSON" aria-label="分享.GeoJSON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12h8M10 8l3-3a4 4 0 0 1 6 6l-3 3m-2 2-3 3a4 4 0 0 1-6-6l3-3"/></svg></button>
     </div>
   </div>
 
@@ -201,6 +203,6 @@
   <script src="https://unpkg.com/leaflet-image/leaflet-image.js"></script>
 
   <script src="main.js"></script>
-  <script type="module" src="assets/glass-loader.js"></script>
+  <script type="module" src="assets/glass-loader.js?v=2"></script>
 </body>
 </html>

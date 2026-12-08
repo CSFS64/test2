@@ -2432,3 +2432,15 @@ function applyUnderline(){ document.execCommand('underline'); }
 
 // Initialize after all declarations and handlers.
 loadAvailableDates().catch(err => { console.error(err); showMessage('地图初始化失败'); });
+
+// Keep native dock state synchronized with the actual visible panel.
+(() => {
+  const pairs = [['btn-geo','geo-panel'],['btn-updates','update-panel'],['btn-info','info-panel'],['btn-basemap','basemap-panel'],['btn-ruler','ruler-panel'],['btn-draw','draw-panel'],['open-calendar','calendar-popup']];
+  for (const [buttonId, panelId] of pairs) {
+    const button=document.getElementById(buttonId),panel=document.getElementById(panelId);
+    if(!button||!panel)continue;
+    button.setAttribute('aria-controls',panelId);
+    const sync=()=>button.setAttribute('aria-expanded',String(!panel.classList.contains('hidden')));
+    new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['class']});sync();
+  }
+})();
