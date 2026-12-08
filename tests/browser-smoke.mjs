@@ -47,6 +47,10 @@ try{
   assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-rendered'),'true','native canvas must have drawn');
   assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-settled'),'open');
   assert.equal(await page.locator('#calendar-popup > canvas').count(),1);
+  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-pace'),'normal');
+  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-single-canvas'),'');
+  assert.equal(await page.locator('#open-calendar > canvas').evaluate(el=>getComputedStyle(el).opacity),'0');
+  assert.equal(await page.locator('#calendar-popup > canvas').evaluate(el=>getComputedStyle(el).clipPath),'none');
   assert.equal(await page.locator('#calendar-popup').evaluate(el=>getComputedStyle(el).overflowY),'visible');
   assert.equal(await page.locator('#calendar-popup').evaluate(el=>{el.scrollTop=100;el.scrollLeft=100;return el.scrollTop+el.scrollLeft}),0);
   assert.equal(await page.locator('.cal-day').count(),42);
@@ -87,6 +91,10 @@ try{
   assert.equal(await page.locator('#geo-panel').getAttribute('data-popup-exit'),'grow-settled','the old native spring must actually finish before switching');
   assert.equal(await page.locator('#geo-panel').isVisible(),false);
   assert.equal(await page.locator('#update-panel').getAttribute('data-popup-mode'),'grow');
+  assert.equal(await page.locator('#geo-panel').getAttribute('data-popup-pace'),'switch');
+  assert.equal(await page.locator('#update-panel').getAttribute('data-popup-pace'),'switch');
+  assert.equal(await page.locator('#btn-updates > canvas').evaluate(el=>getComputedStyle(el).opacity),'0');
+  assert.equal(await page.locator('#update-panel > canvas').evaluate(el=>getComputedStyle(el).clipPath),'none');
   // While one panel is closing, the last requested destination wins.
   await page.evaluate(()=>{
     document.getElementById('btn-geo').click();

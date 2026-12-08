@@ -2570,7 +2570,7 @@ const panelMotion=(()=>{
     if(focus)prior?.button.focus({preventScroll:true});
     request(null);
   }
-  async function bubble(s,opening){
+  async function bubble(s,opening,switching=false){
     const p=s.panel;
     if(reduced.matches)return;
     // An early click can land before the deferred glass bundle has initialized.
@@ -2579,15 +2579,16 @@ const panelMotion=(()=>{
       const timer=setTimeout(ready,1200);window.addEventListener('kalyna-popup-ready',ready,{once:true});
     });
     // The upstream renderer signals its own spring's end. No scaling of the real panel.
-    if(typeof window.kalynaPopupMotion==='function'&&await window.kalynaPopupMotion(s.button,p,opening))return;
+    if(typeof window.kalynaPopupMotion==='function'&&await window.kalynaPopupMotion(s.button,p,opening,switching))return;
     if(typeof window.kalynaPopupMotion!=='function')p.dataset.popupFailure='glass bundle not ready';
     if(typeof p.animate!=='function')return;
     p.dataset.popupMode='fallback';
-    const animation=p.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],{duration:opening?140:120,easing:'ease-out',fill:'both'});
+    const animation=p.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],{duration:switching?(opening?100:75):(opening?140:120),easing:'ease-out',fill:'both'});
     try{await animation.finished}catch{}finally{animation.cancel()}
   }
   async function drain(){
     running=true;
+    let switching=false;
     try{
       while(current!==wanted){
         if(current){
@@ -2596,7 +2597,8 @@ const panelMotion=(()=>{
           // Disable map editing before the exit animation, keep panel metrics until it is hidden.
           if(old.panel===rulerPanel)map.off('click',onMapClickAddPoint);
           if(old.panel===drawPanel)disableDraw();
-          await bubble(old,false);
+          switching=!!wanted;
+          await bubble(old,false,switching);
           old.onClose();
           old.panel.classList.add('hidden');setState(old,'closed');
           window.kalynaPopupRelease?.();
@@ -2607,7 +2609,8 @@ const panelMotion=(()=>{
         const next=wanted;current=next;
         next.panel.classList.remove('hidden');setState(next,'opening');
         next.onOpen();
-        await bubble(next,true);
+        await bubble(next,true,switching);
+        switching=false;
         setState(next,'open');
         next.panel.dispatchEvent(new Event('glass-measure'));
         if(next.panel===updatePanel)syncSelectedToList();

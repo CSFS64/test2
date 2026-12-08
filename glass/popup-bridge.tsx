@@ -21,7 +21,7 @@ export function installPopupBridge(){
     const {panel,button}=active;
     flushSync(()=>root.render(null));
     for(const k of ['glassHost','glassReady','glassAnchor','glassMorphing','glassLabel','glassTone','glassTempo','popupAnchor'])delete button.dataset[k];
-    for(const k of ['glassPopup','glassSkip','glassOff','glassTone','popupNative','popupSettled','popupProgress','popupRendered','open','endingStyle','closed'])delete panel.dataset[k];
+    for(const k of ['glassPopup','glassSkip','glassOff','glassTone','popupNative','popupSingleCanvas','popupSettled','popupProgress','popupRendered','open','endingStyle','closed'])delete panel.dataset[k];
     for(const k of ['--glass-out','--glass-items','--glass-gap','--glass-fade'])panel.style.removeProperty(k);
     const list=panel.querySelector<HTMLElement>('[data-glass-list]');
     if(list)for(const k of ['--glass-clip','--glass-soft','--glass-ride-x','--glass-ride-y','--glass-zoom','--glass-list-lit'])list.style.removeProperty(k);
@@ -38,13 +38,14 @@ export function installPopupBridge(){
       timer=window.setTimeout(()=>finish(false,'spring/paint timeout: progress='+String(panel.dataset.popupProgress)+' settled='+String(panel.dataset.popupSettled)+' rendered='+String(panel.dataset.popupRendered)),4500);check();
     });
   }
-  (window as any).kalynaPopupMotion=async(button:HTMLElement,panel:HTMLElement,opening:boolean)=>{
+  (window as any).kalynaPopupMotion=async(button:HTMLElement,panel:HTMLElement,opening:boolean,switching=false)=>{
     if(opening){
       cleanup();
       delete panel.dataset.popupFailure;
       delete panel.dataset.popupExit;
       if(reduced.matches||!getGlassEngine()){panel.dataset.popupMode='fallback';panel.dataset.popupFailure=reduced.matches?'reduced motion':'WebGL unavailable';return false}
-      active={button,panel};panel.dataset.popupNative='';panel.dataset.glassPopup='';panel.dataset.glassSkip='';
+      active={button,panel};panel.dataset.popupNative='';panel.dataset.popupSingleCanvas='';panel.dataset.glassPopup='';panel.dataset.glassSkip='';
+      panel.dataset.popupPace=switching?'switch':'normal';
       panel.dataset.popupMode='grow';
       button.dataset.glassHost='';button.dataset.popupAnchor='';
       delete panel.dataset.popupSettled;
@@ -55,6 +56,7 @@ export function installPopupBridge(){
       return true;
     }
     if(!active||active.panel!==panel)return false;
+    panel.dataset.popupPace=switching?'switch':'normal';
     delete panel.dataset.popupSettled;panel.removeAttribute('data-open');panel.setAttribute('data-ending-style','');
     const ok=await wait(panel,'closed');
     panel.dataset.popupExit=ok?'grow-settled':'fallback';
