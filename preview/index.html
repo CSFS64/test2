@@ -11,7 +11,7 @@
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
 
-  <link rel="stylesheet" href="style.css?v=5.1" />
+  <link rel="stylesheet" href="style.css?v=6" />
   
   <script>
     (function () {
@@ -57,19 +57,19 @@
   
   <nav id="sidebar" aria-label="地图工具">
     <div class="sidebar-section top"><div class="icon-group">
-      <button type="button" id="btn-geo" class="icon" title="经纬度定位" aria-label="经纬度定位"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></button>
-      <button type="button" id="btn-updates" class="icon" title="更新概要" aria-label="更新概要"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
-      <button type="button" id="btn-info" class="icon" title="领土信息" aria-label="领土信息"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg></button>
+      <button type="button" id="btn-geo" class="icon" title="经纬度定位" aria-label="经纬度定位"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span class="dock-label" aria-hidden="true">定位</span></button>
+      <button type="button" id="btn-updates" class="icon" title="更新概要" aria-label="更新概要"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="dock-label" aria-hidden="true">更新</span></button>
+      <button type="button" id="btn-info" class="icon" title="领土信息" aria-label="领土信息"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><span class="dock-label" aria-hidden="true">统计</span></button>
     </div></div>
     <div class="separator"></div>
     <div class="sidebar-section middle"><div class="icon-group">
-      <button type="button" id="btn-basemap" class="icon tools" title="底图设置" aria-label="底图设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></button>
-      <button type="button" id="btn-ruler" class="icon" title="测量" aria-label="测量"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 16 13-13 5 5L8 21 3 16ZM7 12l3 3m0-6 2 2m1-5 3 3"/></svg></button>
-      <button type="button" id="btn-draw" class="icon" title="绘图" aria-label="绘图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20H4v-4Zm10-10 4 4"/></svg></button>
+      <button type="button" id="btn-basemap" class="icon tools" title="底图设置" aria-label="底图设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 16l9 5 9-5"/></svg><span class="dock-label" aria-hidden="true">底图</span></button>
+      <button type="button" id="btn-ruler" class="icon" title="测量" aria-label="测量"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 16 13-13 5 5L8 21 3 16ZM7 12l3 3m0-6 2 2m1-5 3 3"/></svg><span class="dock-label" aria-hidden="true">测量</span></button>
+      <button type="button" id="btn-draw" class="icon" title="绘图" aria-label="绘图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20H4v-4Zm10-10 4 4"/></svg><span class="dock-label" aria-hidden="true">绘图</span></button>
     </div></div>
     <div class="separator"></div>
     <div class="sidebar-section bottom"><div class="icon-group">
-      <button type="button" id="btn-trench" class="icon" title="图层" aria-label="图层"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h5l3-9h3l3 9h4M3 21h18"/></svg></button>
+      <button type="button" id="btn-trench" class="icon" title="图层" aria-label="图层"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h5l3-9h3l3 9h4M3 21h18"/></svg><span class="dock-label" aria-hidden="true">图层</span></button>
     </div></div>
   </nav>
   <header class="top-panel" aria-label="地图与历史日期">
@@ -133,7 +133,7 @@
     </div>
   
     <div class="geo-form">
-      <div class="glass-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg><input id="geo-input" aria-label="纬度、经度" aria-describedby="geo-hint" type="text" inputmode="text"
+      <div class="glass-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg><input id="geo-input" aria-label="纬度、经度" aria-describedby="geo-hint" type="text" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
              placeholder="纬度, 经度" /></div>
       <button id="geo-go" class="geo-go">前往</button>
     </div>
@@ -148,7 +148,7 @@
       <button id="close-ruler-panel" class="close-btn" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="ruler-body">
-      <p class="hint">左键添加测量点，再次点击第一个点闭合以测量面积，测量点可以拖动</p>
+      <p class="hint"><span class="desktop-hint">左键添加测量点，再次点击第一个点闭合以测量面积，测量点可以拖动</span><span class="mobile-hint">轻触地图添加测量点，再次触碰起点闭合区域。</span></p>
       <div class="ruler-stats" aria-live="polite">
         <div class="stat">
           <div class="num" id="ruler-distance">0.00</div>
@@ -169,6 +169,12 @@
         <button id="close-draw-panel" class="close-btn" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
   
+    <div class="mobile-draw-switch" aria-label="触控绘图模式">
+      <div class="touch-mode-group" role="group" aria-label="地图触控模式">
+        <button type="button" id="touch-pan" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></svg>移动地图</button>
+        <button type="button" id="touch-draw" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20H4v-4Z"/></svg>触控绘图</button>
+      </div><span id="touch-mode-hint">拖动或双指缩放地图，切换后开始绘图。</span>
+    </div>
     <div class="draw-toolbar">
       <div class="draw-field-head"><span class="field-label">工具</span><span id="draw-tool-name">画笔</span></div>
       <div class="tool-row draw-tool-row" role="radiogroup" aria-label="绘图工具" data-liquid-segment data-glass-host>
@@ -212,7 +218,7 @@
   <script src="assets/mgrs.js?v=1"></script>
   <script src="https://unpkg.com/leaflet-image/leaflet-image.js"></script>
 
-  <script src="main.js?v=5.1"></script>
-  <script type="module" src="assets/glass-loader.js?v=5.1"></script>
+  <script src="main.js?v=6"></script>
+  <script type="module" src="assets/glass-loader.js?v=6"></script>
 </body>
 </html>

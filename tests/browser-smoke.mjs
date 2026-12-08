@@ -1,0 +1,126 @@
+import { chromium, devices } from 'playwright';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname} from 'node:path';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.woff':'font/woff'};
+const root=process.cwd();
+const server=createServer(async(req,res)=>{
+  try{const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);
+    if(!path.startsWith(root+'/')&&path!==root)throw Error('path');
+    const file=path===root?resolve(root,'index.html'):path;
+    res.setHeader('Content-Type',mime[extname(file)]||'application/octet-stream');res.end(await readFile(file));
+  }catch{res.statusCode=404;res.end('not found');}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const url='http://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const fixtures=[
+ ['leaflet.css',require.resolve('leaflet/dist/leaflet.css'),'text/css'],
+ ['leaflet.js',require.resolve('leaflet/dist/leaflet.js'),'text/javascript'],
+ ['turf.min.js',resolve(root,'node_modules/@turf/turf/turf.min.js'),'text/javascript'],
+ ['leaflet-image.js',resolve(root,'node_modules/leaflet-image/leaflet-image.js'),'text/javascript']
+];
+const errors=[];
+try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  page.on('pageerror',e=>{errors.push(e.message);console.error('Browser pageerror:',e.message)});
+  await page.route('**/*',async route=>{
+    const u=new URL(route.request().url());
+    if(u.origin===url)return route.continue();
+    const item=fixtures.find(([suffix])=>u.pathname.endsWith(suffix));
+    if(item)return route.fulfill({path:item[1],contentType:item[2]});
+    if(route.request().resourceType()==='image')return route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lWQAAAAASUVORK5CYII=','base64')});
+    return route.fulfill({status:200,body:''});
+  });
+  await page.goto(url+'/?embed=1');
+  assert.equal(await page.evaluate(()=>typeof window.mgrs?.forward),'function','local MGRS library must load');
+  await page.waitForFunction(()=>/^\d{4}-\d{2}-\d{2}$/.test(document.querySelector('#current-date').textContent),{},{timeout:30000});
+  await page.locator('#open-calendar').click();
+  await page.waitForFunction(()=>document.querySelector('#calendar-popup').hasAttribute('data-glass-ready'),{},{timeout:15000});
+  assert.equal(await page.locator('#calendar-popup').evaluate(el=>getComputedStyle(el).overflowY),'clip');
+  assert.equal(await page.locator('#calendar-popup').evaluate(el=>{el.scrollTop=100;el.scrollLeft=100;return el.scrollTop+el.scrollLeft}),0);
+  assert.equal(await page.locator('.cal-day').count(),42);
+  assert.equal(await page.locator('input[type=date]').count(),0);
+  assert.ok(await page.locator('.cal-day.available').count()>0);
+  await page.locator('#cal-month-label').click();assert.ok(await page.locator('.cal-month-option').count()>0);
+  await page.locator('.cal-month-option').last().click();assert.equal(await page.locator('.cal-day').count(),42);
+  const day=page.locator('.cal-day.available').first();const date=await day.getAttribute('data-date');
+  await day.click();await page.waitForFunction(d=>document.querySelector('#current-date').textContent===d,date);
+  await page.locator('#btn-updates').click();
+  const updates=page.locator('.update-item');assert.ok(await updates.count()>0);
+  await updates.first().click();assert.equal(await page.locator('.update-lens').count(),1);
+  assert.ok(await page.locator('#update-list').evaluate(el=>el.scrollHeight>el.clientHeight));
+  assert.ok(await page.locator('#update-list').evaluate(el=>{el.scrollTop=100;return el.scrollTop>0}));
+  await page.locator('#btn-basemap').click();
+  await page.locator('.bm-item[data-key=standard]').click();
+  assert.equal(await page.locator('.bm-item[data-key=standard]').getAttribute('aria-checked'),'true');
+  await page.locator('.bm-item[data-key=satellite]').click();
+  await page.locator('#btn-geo').click();
+  await page.locator('#geo-input').fill('invalid');await page.locator('#geo-go').click();
+  assert.equal(await page.locator('#geo-input').getAttribute('aria-invalid'),'true');
+  await page.locator('#geo-input').fill('');assert.equal(await page.locator('#geo-input').getAttribute('aria-invalid'),null);
+  await page.locator('#btn-draw').click();
+  assert.equal(await page.locator('#draw-panel').evaluate(el=>getComputedStyle(el).overflowY),'clip');
+  assert.equal(await page.locator('#draw-panel .panel-scroll').count(),1);
+  await page.locator('.draw-tool[data-tool=line]').click();assert.equal(await page.locator('.draw-tool[data-tool=line]').getAttribute('aria-checked'),'true');
+  await page.locator('#draw-colors button').nth(3).click();assert.equal(await page.locator('#draw-colors button').nth(3).getAttribute('aria-checked'),'true');
+  await page.locator('#draw-weight').focus();await page.keyboard.press('End');
+  await page.waitForFunction(()=>document.querySelector('#draw-weight-val').textContent==='12');
+  await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#draw-range-host')).getPropertyValue('--fraction'))>.98);
+  await page.keyboard.press('Escape');
+  await page.locator('#btn-info').click();
+  await page.locator('.info-row').first().waitFor({state:'visible',timeout:30000});
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width:375,height:812});
+  await page.locator('#open-calendar').click();
+  const r=await page.locator('#calendar-popup').boundingBox();assert.ok(r.x>=0&&r.x+r.width<=376&&r.y>=0&&r.y+r.height<=813);
+  await page.close();
+  const {defaultBrowserType,...mobileOptions}=devices['iPhone 13'];
+  const mobile=await browser.newPage(mobileOptions);
+  mobile.on('pageerror',e=>{errors.push(e.message);console.error('Mobile pageerror:',e.message)});
+  await mobile.route('**/*',async route=>{
+    const u=new URL(route.request().url());if(u.origin===url)return route.continue();
+    const item=fixtures.find(([suffix])=>u.pathname.endsWith(suffix));if(item)return route.fulfill({path:item[1],contentType:item[2]});
+    if(route.request().resourceType()==='image')return route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lWQAAAAASUVORK5CYII=','base64')});
+    return route.fulfill({status:200,body:''});
+  });
+  await mobile.goto(url+'/?embed=1');
+  await mobile.waitForFunction(()=>/^\d{4}-\d{2}-\d{2}$/.test(document.querySelector('#current-date').textContent),{},{timeout:30000});
+  const checkBounds=async(sel)=>{const r=await mobile.locator(sel).boundingBox(),v=mobile.viewportSize();assert.ok(r&&r.x>=-1&&r.y>=-1&&r.x+r.width<=v.width+1&&r.y+r.height<=v.height+1,sel+' out of viewport '+JSON.stringify(r));};
+  for(const sel of ['.logo-bar','.control-panel','#sidebar'])await checkBounds(sel);
+  assert.equal(await mobile.locator('#sidebar .dock-label:visible').count(),7);
+  await mobile.locator('#open-calendar').tap();await checkBounds('#calendar-popup');
+  await mobile.locator('#close-calendar').tap();
+  await mobile.locator('#btn-draw').tap();await checkBounds('#draw-panel');
+  assert.equal(await mobile.locator('#touch-pan').getAttribute('aria-pressed'),'true');
+  await mobile.locator('#touch-draw').tap();assert.equal(await mobile.locator('#touch-draw').getAttribute('aria-pressed'),'true');
+  assert.equal(await mobile.locator('#map').evaluate(el=>el.classList.contains('touch-ink')),true);
+  const cdp=await mobile.context().newCDPSession(mobile);
+  const touch=async(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]});
+  // Pick a genuinely unobstructed strip of map after the sheet has settled.
+  await mobile.waitForFunction(()=>{const r=document.querySelector('#draw-panel').getBoundingClientRect();return r.top>120;});
+  const points=await mobile.evaluate(()=>{
+    const hit=(x,y)=>{const e=document.elementFromPoint(x,y);return !!e?.closest('#map')&&!e.closest('.leaflet-control,.leaflet-popup,.leaflet-note');};
+    const w=innerWidth,h=innerHeight;
+    for(let y=90;y<h-80;y+=12)for(let x=20;x<w-65;x+=12)if(hit(x,y)&&hit(x+45,y+20))return [x,y,x+45,y+20];
+    return null;
+  });
+  assert.ok(points,'drawing sheet must leave usable map space');
+  const [x,y,x2,y2]=points;
+  const count=await mobile.evaluate(()=>shapes.length);
+  await touch('touchStart',x,y);
+  await mobile.waitForFunction(()=>drawing&&!!tempLayer,{}, {timeout:5000});
+  await touch('touchMove',x2,y2);await touch('touchEnd',x2,y2);
+  await mobile.waitForFunction(n=>shapes.length>n,count,{timeout:5000});
+  await mobile.locator('#touch-pan').tap();assert.equal(await mobile.locator('#map').evaluate(el=>el.classList.contains('touch-ink')),false);
+  await mobile.locator('#close-draw-panel').tap();
+  await mobile.setViewportSize({width:320,height:568});for(const sel of ['.logo-bar','.control-panel','#sidebar'])await checkBounds(sel);
+  await mobile.locator('#open-calendar').tap();await checkBounds('#calendar-popup');await mobile.locator('#close-calendar').tap();
+  await mobile.setViewportSize({width:844,height:390});for(const sel of ['.logo-bar','.control-panel','#sidebar'])await checkBounds(sel);
+  await mobile.locator('#btn-draw').tap();await checkBounds('#draw-panel');await mobile.locator('#close-draw-panel').tap();
+  assert.deepEqual(errors,[]);
+  console.log('Browser smoke passed: desktop, iPhone touch, drawing, 320px portrait and landscape bounds');
+}finally{await browser.close();await new Promise(r=>server.close(r));}

@@ -501,3 +501,113 @@ button[aria-busy=true]{opacity:.55;cursor:progress}
 .dock-scroll::-webkit-scrollbar{display:none}
 .dock-scroll>.sidebar-section,.dock-scroll>.separator{flex-shrink:0}
 @media(max-width:700px){.dock-scroll{flex-direction:row;overflow-x:auto;overflow-y:hidden;gap:2px;max-width:100%}}
+
+/* V6 production touch layout. Desktop retains the V5.1 optical surfaces. */
+.dock-label,.mobile-hint,.mobile-draw-switch{display:none}
+#map.touch-ink,#map.touch-ink *{touch-action:none!important}
+@media (max-width:700px), (pointer:coarse) and (max-width:1024px){
+ :root{
+  --gap:10px;--header:54px;--mobile-dock:62px;
+  --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
+  --safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px);
+  --ui-vh:100dvh;--ui-keyboard:0px;
+  --mobile-top:calc(var(--safe-top) + 10px + var(--header));
+  --mobile-bottom:calc(var(--safe-bottom) + 20px + var(--mobile-dock));
+ }
+ html,body{overscroll-behavior:none}
+ .top-panel{position:absolute;top:calc(var(--safe-top) + 10px);left:calc(var(--safe-left) + 10px);right:calc(var(--safe-right) + 10px);height:var(--header);flex-wrap:nowrap;justify-content:space-between;gap:8px}
+ .logo-bar{height:var(--header);flex-shrink:0;padding:8px 12px;gap:6px}
+ .logo{width:32px;height:32px}
+ .brand-name{display:none}
+ .control-panel{height:var(--header);position:relative;left:auto;right:auto;transform:none;margin-left:auto;padding:4px;gap:1px;flex-shrink:0}
+ .control-panel button{height:44px;width:40px;flex-shrink:0}
+ #current-date{font-size:14px;min-width:0;padding:0}
+ .date-stack{min-width:94px;gap:2px}
+ #date-state{font-size:10px}
+ #open-calendar{margin-left:3px}
+ #open-calendar::before{left:-3px}
+ #sidebar{position:absolute;top:auto;bottom:calc(var(--safe-bottom) + 18px);left:50%;transform:translateX(-50%);width:min(480px,calc(100% - var(--safe-left) - var(--safe-right) - 16px));height:var(--mobile-dock);max-width:none;max-height:none;padding:5px;border-radius:31px;display:block}
+ .dock-scroll{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;align-items:center;justify-items:stretch;width:100%;height:100%;overflow:hidden}
+ .dock-scroll .sidebar-section,.dock-scroll .icon-group{display:contents}
+ .dock-scroll>.separator{display:none}
+ #sidebar .icon{width:100%;height:50px;min-width:0;padding:3px 0;display:flex;flex-direction:column;gap:3px;justify-content:center;align-items:center;border-radius:23px}
+ #sidebar .icon svg{width:21px;height:21px}
+ .dock-label{display:block;font-size:10px;line-height:1.1;white-space:nowrap;color:inherit;font-weight:550}
+ .icon.has-new-update::after{top:5px!important;right:6px!important}
+ #calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel{
+  position:absolute;top:auto;bottom:calc(var(--mobile-bottom) + 8px + var(--ui-keyboard));left:50%;right:auto;
+  transform:translateX(-50%);width:min(460px,calc(100% - var(--safe-left) - var(--safe-right) - 16px));
+  max-height:max(110px,calc(var(--ui-vh) - var(--mobile-top) - var(--mobile-bottom) - 20px));
+  padding:14px;gap:12px;border-radius:26px;
+ }
+ .calendar-header,.update-header,.panel-header{min-height:44px;flex-shrink:0;gap:12px}
+ .close-btn{width:44px;height:44px;flex-shrink:0}
+ .close-btn svg{width:19px;height:19px}
+ .panel-scroll,#update-list,#info-content,.cal-months{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ .panel-scroll{touch-action:pan-y}
+ .calendar-nav{grid-template-columns:44px minmax(0,1fr) 44px}
+ .glass-icon,#cal-month-label{height:44px}
+ .glass-icon{width:44px}
+ .cal-day{height:42px}
+ .cal-month-option{min-height:44px}
+ #today-button{min-height:44px}
+ #geo-input{font-size:16px;min-height:48px}
+ .geo-go{min-height:48px;padding-inline:16px}
+ .geo-hint{line-height:1.5}
+ .draw-toolbar{gap:8px}
+ .draw-tool{height:44px}
+ .draw-tool-row{gap:2px}
+ #draw-colors{gap:2px}
+ #draw-colors .draw-color{min-height:34px}
+ .draw-actions button{height:48px}
+ .mobile-draw-switch{display:flex;flex-direction:column;gap:6px}
+ .touch-mode-group{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:4px;border-radius:999px;background:#263d3010}
+ .touch-mode-group button{min-height:42px;border:0;border-radius:999px;background:transparent;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:600;transition:background var(--fast),transform var(--normal) var(--ease)}
+ .touch-mode-group button[aria-pressed=true]{background:var(--glass-pill);box-shadow:var(--glass-edge);color:var(--select-ink)}
+ .touch-mode-group button svg{width:16px;height:16px}
+ #touch-mode-hint{font-size:11px;color:var(--muted);line-height:1.4;padding:0 4px}
+ .desktop-hint{display:none}.mobile-hint{display:inline}
+ .map-toast{bottom:calc(var(--mobile-bottom) + 12px + var(--ui-keyboard));max-width:calc(100vw - 24px)}
+ .leaflet-bottom.leaflet-left{bottom:calc(var(--mobile-bottom) + 4px);left:calc(var(--safe-left) + 8px)}
+ .leaflet-bottom.leaflet-right{bottom:var(--safe-bottom);right:var(--safe-right)}
+ .leaflet-container .leaflet-control-attribution{font-size:9px;max-width:calc(100vw - 12px)}
+ .keyboard-open #sidebar{visibility:hidden}
+ .keyboard-open #geo-panel{bottom:calc(var(--ui-keyboard) + 12px);max-height:max(100px,calc(var(--ui-vh) - var(--mobile-top) - 24px))}
+ .keyboard-open .map-toast{bottom:calc(var(--ui-keyboard) + 12px)}
+ .leaflet-note .note-text[contenteditable=true]{font-size:16px!important}
+}
+@media (max-width:359px){
+ :root{--header:48px;--mobile-dock:58px}
+ .top-panel{gap:4px;left:6px;right:6px}
+ .logo-bar{padding:7px}.logo{width:29px;height:29px}
+ .control-panel{gap:0;padding:2px}.control-panel button{width:36px;height:42px}
+ .date-stack{min-width:84px}#current-date{font-size:13px}
+ #open-calendar{margin-left:2px}#open-calendar::before{left:-2px}
+ #sidebar .icon{height:46px}
+ .dock-label{font-size:9px}
+ .draw-tool{height:40px}
+ .cal-day{height:36px}
+}
+@media (min-width:701px) and (pointer:coarse) and (max-width:1024px) and (min-height:501px){
+ .brand-name{display:flex}.logo-bar{padding-inline:12px 18px}
+}
+@media (orientation:landscape) and (max-height:500px) and (max-width:1024px){
+ :root{--mobile-dock:54px;--header:48px;--mobile-bottom:calc(var(--safe-bottom) + 12px)}
+ #sidebar{top:calc(var(--mobile-top) + 8px);bottom:calc(var(--safe-bottom) + 12px);left:calc(var(--safe-left) + 8px);transform:none;width:56px;height:auto;border-radius:24px;padding:4px}
+ .dock-scroll{display:flex;flex-direction:column;gap:2px;overflow-y:auto;overflow-x:hidden}
+ .dock-scroll .sidebar-section,.dock-scroll .icon-group{display:contents}
+ #sidebar .icon{height:43px;min-height:43px;flex-shrink:0;border-radius:16px}
+ #sidebar .icon svg{width:19px;height:19px}.dock-label{font-size:9px}
+ #calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel{left:calc(var(--safe-left) + 72px);transform:none;top:calc(var(--mobile-top) + 8px);bottom:auto;width:min(340px,calc(100vw - var(--safe-left) - var(--safe-right) - 88px));max-height:calc(var(--ui-vh) - var(--mobile-top) - var(--safe-bottom) - 20px)}
+ #calendar-popup{left:auto;right:calc(var(--safe-right) + 10px)}
+ .leaflet-bottom.leaflet-left{left:calc(var(--safe-left) + 72px);bottom:var(--safe-bottom)}
+ .map-toast{bottom:calc(var(--safe-bottom) + 12px)}
+}
+@media(pointer:coarse){#ui-tooltip{display:none!important}}
+
+/* Leave a usable map canvas above the touch drawing sheet. The sheet itself scrolls. */
+@media (orientation:portrait) and (max-width:700px), (orientation:portrait) and (pointer:coarse) and (max-width:1024px){
+ #draw-panel{max-height:min(46dvh,calc(var(--ui-vh) - var(--mobile-top) - var(--mobile-bottom) - 20px));}
+ #ruler-panel{max-height:min(38dvh,calc(var(--ui-vh) - var(--mobile-top) - var(--mobile-bottom) - 20px));}
+ #draw-panel .panel-scroll{scroll-padding:8px;}
+}

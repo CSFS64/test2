@@ -10,36 +10,11 @@ let availableDateStrs = [];     // "YYYY-MM-DD" 字符串数组（用于相邻�
 let serverLatestStr = null;     // 来自 latest.json 的 YYYY-MM-DD
 const LATEST_SEEN_KEY = 'kalyna_latest_seen_date_v1';
 
-// ===================== Map Notes =====================
-const MAP_NOTES_API = "https://map-api.20060303jjc.workers.dev"; // 你的 worker
-// popup 参数
-const NOTE_POPUP_OPTS = {
-  className: "mn-popup",
-  minWidth: 420,
-  maxWidth: 900,
-  autoPan: true
-};
-
 /* ===================== 地图初始化 ===================== */
 const map = L.map('map', { tap: false, zoomControl: false, preferCanvas: true }).setView([48.6, 37.9], 10);
-// ===== Map Note: 独立 Pane 置顶，强制 SVG 命中稳定 =====
-const mapNotePane = map.createPane('mapNotePane');
-mapNotePane.style.zIndex = 9999;          // 高于 overlayPane(400) / markerPane(600)
-mapNotePane.style.pointerEvents = 'none';
-
-const mapNoteSvgRenderer = L.svg({ padding: 0.5 });
-
+window.map = map;
 // 共享 Canvas 渲染器
 const vecRenderer = L.canvas({ padding: 0.5 });
-
-// ===================== Map Notes State =====================
-const notesLayer = L.layerGroup().addTo(map);
-
-// 仅内存保存 edit_token：刷新就没（符合你之前的设计）
-const noteEditTokens = new Map(); // note_id -> edit_token
-
-// 本地缓存（可选）：避免重复渲染
-let approvedNotesCache = new Map(); // id -> marker
 
 /* ===================== 底图切换（🛠️） ===================== */
 // 1) 定义底图集合（无需密钥）
@@ -76,8 +51,7 @@ function setBasemap(key){
   if (!next) return;
 
   // 换底图
-  if (baseLayer) map.removeLayer(baseLayer);
-  baseLayer = next.addTo(map);
+  if (baseLayer !== next) { if (baseLayer) map.removeLayer(baseLayer); baseLayer = next.addTo(map); }
 
   // 确保注记覆盖层在上方（如果你希望某些底图不要注记，可在这里按需控制）
   if (!map.hasLayer(labelsOverlay)) labelsOverlay.addTo(map);
@@ -85,7 +59,8 @@ function setBasemap(key){
   // 更新 UI 选中态
   document.querySelectorAll('#basemap-panel .bm-item').forEach(el => el.classList.remove('selected'));
   const sel = document.querySelector(`#basemap-panel .bm-item[data-key="${key}"]`);
-  sel && sel.classList.add('selected');
+  if (sel) sel.classList.add('selected');
+  document.querySelectorAll('#basemap-panel .bm-item').forEach(el => el.setAttribute('aria-pressed', String(el === sel)));
 }
 
 // 5) 初始化：把你原来的底图替换成我们管理的 baseLayer
@@ -102,24 +77,21 @@ if (!basemapPanel) {
   basemapPanel.className = 'panel hidden'; // 复用你的面板通用样式
   basemapPanel.innerHTML = `
     <div class="panel-header">
-      <div class="panel-title">Settings</div>
-      <button id="close-basemap" class="close-btn" aria-label="Close">×</button>
+      <div class="panel-title">底图设置</div>
+      <button id="close-basemap" class="close-btn" aria-label="关闭" title="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="panel-body">
-      <div class="section-title">Map view</div>
-      <div class="bm-grid">
-        <div class="bm-item selected" data-key="standard" title="Standard">
+      <div class="section-title">地图样式</div>
+      <div class="bm-grid" data-liquid-segment data-glass-host role="radiogroup" aria-label="地图样式">
+        <button type="button" class="bm-item" data-key="standard" title="标准" aria-label="标准">
           <div class="bm-thumb bm-thumb-standard"></div>
-          <div class="bm-label">Standard</div>
-        </div>
-        <div class="bm-item" data-key="topo" title="Topo">
+          <div class="bm-label">标准</div></button>
+        <button type="button" class="bm-item" data-key="topo" title="地形" aria-label="地形">
           <div class="bm-thumb bm-thumb-topo"></div>
-          <div class="bm-label">Topo</div>
-        </div>
-        <div class="bm-item" data-key="satellite" title="Satellite">
+          <div class="bm-label">地形</div></button>
+        <button type="button" class="bm-item" data-key="satellite" title="卫星" aria-label="卫星">
           <div class="bm-thumb bm-thumb-sat"></div>
-          <div class="bm-label">Satellite</div>
-        </div>
+          <div class="bm-label">卫星</div></button>
       </div>
     </div>
   `;
@@ -130,6 +102,7 @@ if (!basemapPanel) {
   basemapPanel.querySelector('#close-basemap').onclick = () => basemapPanel.classList.add('hidden');
   basemapPanel.querySelectorAll('.bm-item').forEach(el => {
     el.addEventListener('click', () => setBasemap(el.dataset.key));
+    // Native button and shared radio keyboard handling.
   });
 }
 
@@ -175,70 +148,6 @@ function fetchJsonNoCache(url) {
   });
 }
 
-async function loadApprovedNotes() {
-  // 你后端如果按日期分 notes，可把 dateStr 作为 query；这里先做全量
-  const url = `${MAP_NOTES_API}/api/notes?status=approved`;
-
-  let data;
-  try {
-    data = await fetchJsonNoCache(url);
-  } catch (e) {
-    console.warn("[notes] load failed:", e);
-    return;
-  }
-
-  // 假设返回是数组：[{id, lat, lng, title, body, link_text, link_url, status}]
-  if (!Array.isArray(data)) {
-    console.warn("[notes] unexpected response:", data);
-    return;
-  }
-
-  for (const n of data) {
-    if (!n || !n.id) continue;
-    if (approvedNotesCache.has(n.id)) continue;
-
-    const mk = L.circleMarker([n.lat, n.lng], {
-        pane: 'mapNotePane',
-        renderer: mapNoteSvgRenderer,
-        radius: 10,           // 圆点大小
-        color: '#ffffff',     // 边框颜色：纯白
-        weight: 4,            // ★ 视觉上的白边粗细，想要更粗可以改成 5 或 6
-        opacity: 0.7,           // 边框不透明度
-        fillColor: '#ffff00', // 填充黄色
-        fillOpacity: 1,       // 填充不透明度
-        interactive: true,
-        className: 'map-note-dot' 
-    }).addTo(notesLayer);
-
-    mk.bindPopup(renderNotePopupHTML(n), NOTE_POPUP_OPTS);
-    approvedNotesCache.set(n.id, mk);
-  }
-}
-
-function renderNotePopupHTML(n) {
-  const esc = (s) => String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-
-  const title = esc(n.title || "");
-  const body = esc(n.body || "");
-  const linkText = esc(n.link_text || "");
-  const linkUrl = esc(n.link_url || "");
-
-  const linkHTML = (linkUrl)
-    ? `<div style="margin-top:8px"><a href="${linkUrl}" target="_blank" rel="noopener">${linkText || linkUrl}</a></div>`
-    : "";
-
-  return `
-    <div class="note-popup">
-      <div style="font-weight:700; margin-bottom:8px; font-size:16px;">${title}</div>
-      ${body ? `<div class="note-popup-body" style="opacity:.95;">${body}</div>` : ""}
-      ${linkHTML}
-    </div>
-  `;
-}
-
 // 本地存储安全读写（防止隐身/禁用 localStorage 报错）
 function safeGetLatestSeen() {
   try {
@@ -257,54 +166,47 @@ function safeSetLatestSeen(dateStr) {
 
 /* ===================== “新更新”提示（高亮 🔔 按钮） ===================== */
 function setUpdateBadge(on) {
-  const bell = document.querySelector('.icon-group .icon:nth-child(3)');
+  const bell = document.getElementById('btn-updates');
   if (!bell) return;
   if (on) bell.classList.add('has-new-update');
   else bell.classList.remove('has-new-update');
 }
 
-(function ensureUpdateBadgeStyle() {
-  const style = document.createElement('style');
-  style.textContent = `
-    .icon.has-new-update {
-      position: relative;
-    }
-    .icon.has-new-update::after {
-      content: '';
-      position: absolute;
-      top: 3px;
-      right: 3px;
-      width: 8px;
-      height: 8px;
-      border-radius: 99px;
-      background: #f97316;
-      box-shadow: 0 0 0 2px rgba(0,0,0,.7);
-    }
-  `;
-  document.head.appendChild(style);
-})();
-
 /* ===================== 轻提示 ===================== */
-function showMessage(msg) {
-  alert(msg);
+let toastTimer;
+function showMessage(msg, kind = 'info') {
+  const el = document.getElementById('map-toast');
+  if (!el) return;
+  const type = ['info','success','error'].includes(kind) ? kind : 'info';
+  el.dataset.kind = type;
+  el.querySelector('.toast-text').textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), type === 'error' ? 5200 : 3000);
 }
 
 /* ===================== 加载某天前线图层 ===================== */
-function loadDataForDate(dateStr) {
+let frontlineRequest = 0;
+let frontlineController = null;
+async function loadDataForDate(dateStr) {
   const url = `data/frontline-${dateStr}.json`;
 
-  fetch(url)
+  const id = ++frontlineRequest;
+  frontlineController?.abort();
+  const controller = new AbortController();
+  frontlineController = controller;
+  return fetch(url, {signal:controller.signal})
     .then(res => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
     })
     .then(data => {
-      if (currentLayer) map.removeLayer(currentLayer);
-
-      currentLayer = L.geoJSON(data, {
+      if (id !== frontlineRequest) return false;
+      if (data?.type !== 'FeatureCollection' || !Array.isArray(data.features)) throw new Error('Invalid GeoJSON');
+      const nextLayer = L.geoJSON(data, {
         renderer: vecRenderer,
         style: feature => {
-          const name = feature.properties.Name?.toLowerCase();
+          const name = feature.properties?.Name?.toLowerCase();
           if (name === 'dpr')       return { color: 'purple',   fillOpacity: 0.25, weight: 2   };
           if (name === 'red')       return { color: '#E60000',  fillOpacity: 0.2,  weight: 1.5 };
           if (name === 'lib')       return { color: '#00A2E8',  fillOpacity: 0.2,  weight: 1.5 };
@@ -312,108 +214,69 @@ function loadDataForDate(dateStr) {
           if (name === 'contested') return { color: 'white',    fillOpacity: 0.25, weight: 0   };
           return { color: 'black',  fillOpacity: 0.3 };
         }
-      }).addTo(map);
-    })
-    .catch(() => {
-      showMessage('当日暂未更新');
-      if (currentLayer) {
-        map.removeLayer(currentLayer);
-        currentLayer = null;
-      }
-    });
-}
-
-/* ===================== 加载可用日期（latest + 列表） ===================== */
-/* ===================== 加载可用日期（latest + 列表） ===================== */
-function loadAvailableDates() {
-  const lastSeen = safeGetLatestSeen(); // 上一次用户“确认看过”的最新日期（YYYY-MM-DD 字符串）
-
-  // 1) latest.json —— 只在首次加载页面时请求一次，并关闭缓存
-  fetchJsonNoCache("data/latest.json")
-    .then(obj => {
-      serverLatestStr = String(obj.date).trim(); // 服务器声明的最新日期
-      const [yyyy, mm, dd] = serverLatestStr.split('-');
-      latestDate = new Date(Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd)));
-      latestDate.setUTCHours(0, 0, 0, 0);
-
-      // 给 datePicker 设 max（无论如何都用服务器最新）
-      if (datePicker) {
-        datePicker.max = formatDate(latestDate);
-      }
-
-      // 决定“初始展示哪一天”
-      let initialDate = latestDate;            // 默认：当前服务器最新
-      const serverStr = serverLatestStr;
-      const storedStr = lastSeen;
-
-      if (!storedStr) {
-        // ✅ 用户第一次访问：像现在一样，直接跳最新并记一笔
-        initialDate = latestDate;
-        safeSetLatestSeen(serverStr);
-        setUpdateBadge(false);
-      } else if (serverStr > storedStr) {
-        // ✅ 有比“上次看过”更新的更新：
-        //    1. 初始仍停留在旧的 storedStr（用户熟悉的那天）
-        //    2. 点亮 🔔 提示有新更新
-        const [sy, sm, sd] = storedStr.split('-');
-        initialDate = new Date(Date.UTC(Number(sy), Number(sm) - 1, Number(sd)));
-        initialDate.setUTCHours(0, 0, 0, 0);
-        setUpdateBadge(true);
-      } else {
-        // ✅ 没有比上次更新更新的内容：正常按当前 latest 来
-        initialDate = latestDate;
-        setUpdateBadge(false);
-      }
-
-      // 这里才真正驱动地图与 UI
-      updateDate(initialDate);
-
-      // 把 latestDate 也塞进 availableDates 备用
-      availableDates.push(latestDate);
-    })
-    .catch(() => {
-      // latest.json 拉不到：退回“今天”（UTC 当地零点），只用于首次展示
-      latestDate = new Date();
-      const todayUTC = new Date(Date.UTC(
-        latestDate.getUTCFullYear(),
-        latestDate.getUTCMonth(),
-        latestDate.getUTCDate()
-      ));
-      serverLatestStr = formatDate(todayUTC);  // 当成一个临时“最新日期”
-      updateDate(todayUTC);
-      setUpdateBadge(false);
-    });
-
-  // 2) available-dates.json —— 用来给“相邻有更新”的跳转列表
-  fetchJsonNoCache("data/available-dates.json")
-    .then(dates => {
-      // 文件里的日期 → UTC Date → YYYY-MM-DD
-      const fromFile = dates.map(s => {
-        const [y, m, d] = s.split('-');
-        return formatDate(new Date(Date.UTC(+y, +m - 1, +d)));
       });
-      const addLatest = latestDate ? [formatDate(latestDate)] : (serverLatestStr ? [serverLatestStr] : []);
-      availableDateStrs = Array.from(new Set([...fromFile, ...addLatest])).sort();
-      availableDates = availableDateStrs.map(s => parseDate(s));
+      nextLayer.addTo(map);
+      if (currentLayer) map.removeLayer(currentLayer);
+      currentLayer = nextLayer;
+      return true;
     })
-    .catch(() => {
-      // 文件不可用：退回 updates + latestDate 兜底
-      ensureAvailableDateStrsReady();
+    .catch(err => {
+      if (id === frontlineRequest && err.name !== 'AbortError') showMessage('无法加载该日期，已保留原地图','error');
+      return false;
     });
 }
 
-/* ===================== 更新日期（驱动 UI + 地图） ===================== */
-function updateDate(date) {
+/* Date state: commit only after successful rendering. */
+let dateRequest = 0;
+let loadedDateStr = null;
+let requestedDateStr = null;
+function validDateStr(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(parseDate(value).getTime()) && formatDate(parseDate(value)) === value;
+}
+async function loadAvailableDates() {
+  const [latest, list] = await Promise.allSettled([
+    fetchJsonNoCache('data/latest.json'), fetchJsonNoCache('data/available-dates.json')
+  ]);
+  const fileDates = list.status === 'fulfilled' && Array.isArray(list.value) ? list.value.filter(validDateStr) : [];
+  const declared = latest.status === 'fulfilled' ? latest.value?.date : null;
+  const candidates = (fileDates.length ? fileDates : updates.map(u => u.date)).filter(validDateStr).sort();
+  serverLatestStr = validDateStr(declared) ? declared : candidates.at(-1) || null;
+  if (!serverLatestStr) { showMessage('无法读取历史日期','error'); return; }
+  latestDate = parseDate(serverLatestStr);
+  availableDateStrs = [...new Set([...candidates, serverLatestStr])].filter(d => d <= serverLatestStr).sort();
+  availableDates = availableDateStrs.map(parseDate);
+  datePicker.dataset.min = availableDateStrs[0]; datePicker.dataset.max = serverLatestStr;
+  const seen = safeGetLatestSeen();
+  const initial = validDateStr(seen) && availableDateStrs.includes(seen) && seen < serverLatestStr ? seen : serverLatestStr;
+  setUpdateBadge(initial !== serverLatestStr);
+  const ok = await updateDate(parseDate(initial));
+  if (!ok && initial !== serverLatestStr && !loadedDateStr && !requestedDateStr) await updateDate(latestDate);
+}
+async function updateDate(date) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return false;
   const formatted = formatDate(date);
+  if (!validDateStr(formatted) || (serverLatestStr && formatted > serverLatestStr)) return false;
+  const id = ++dateRequest;
+  requestedDateStr = formatted;
+  currentDateEl.setAttribute('aria-busy','true');
+  syncDateControls();
+  setSelectedUpdateItem(formatted,false);
+  const ok = await loadDataForDate(formatted);
+  if (id !== dateRequest) return false;
+  requestedDateStr = null;
+  currentDateEl.removeAttribute('aria-busy');
+  if (!ok) { if (datePicker) datePicker.value = loadedDateStr || ''; setSelectedUpdateItem(loadedDateStr,false); syncDateControls(); return false; }
+  loadedDateStr = formatted;
   if (currentDateEl) currentDateEl.textContent = formatted;
   if (datePicker) datePicker.value = formatted;
-  loadDataForDate(formatted);
-  setSelectedUpdateItem(formatted);
+  setSelectedUpdateItem(formatted,false);
+  if (!calendarPopup.classList.contains('hidden')) renderCalendar();
+  syncDateControls();
+  if (formatted === serverLatestStr) { safeSetLatestSeen(formatted); setUpdateBadge(false); }
+  if (infoPanel && !infoPanel.classList.contains('hidden')) renderInfoPanel(formatted);
+  return true;
 }
-
-/* ===================== 初始化 ===================== */
-loadAvailableDates();
-loadApprovedNotes();
 
 /* ===================== 相邻“有更新”的日期跳转 ===================== */
 function ensureAvailableDateStrsReady(){
@@ -453,14 +316,14 @@ const nextBtn = document.getElementById('next-day');
 
 if (prevBtn) prevBtn.onclick = () => {
   ensureAvailableDateStrsReady();
-  const cur  = currentDateEl.textContent.trim();
+  const cur  = requestedDateStr || loadedDateStr || currentDateEl.textContent.trim();
   const prev = findAdjacentDate(cur, -1);
   if (prev) updateDate(parseDate(prev));
   else showMessage('已经是最早一日');
 };
 if (nextBtn) nextBtn.onclick = () => {
   ensureAvailableDateStrsReady();
-  const cur  = currentDateEl.textContent.trim();
+  const cur  = requestedDateStr || loadedDateStr || currentDateEl.textContent.trim();
   const next = findAdjacentDate(cur, +1);
   if (next) updateDate(parseDate(next));
   else showMessage('已经是最新一日');
@@ -471,65 +334,97 @@ const openCalBtn   = document.getElementById('open-calendar');
 const todayBtn     = document.getElementById('today-button');
 const closeCalBtn  = document.getElementById('close-calendar');
 const jumpLatestBtn= document.getElementById('jump-latest');
+function syncDateControls(){
+  const date = requestedDateStr || loadedDateStr;
+  prevBtn.disabled = !date || !findAdjacentDate(date,-1);
+  nextBtn.disabled = !date || !findAdjacentDate(date,1);
+  jumpLatestBtn.disabled = !latestDate || date === serverLatestStr;
+  openCalBtn.disabled = !latestDate;
+  const state=document.getElementById('date-state');
+  if(state){state.textContent=requestedDateStr?'加载中…':!loadedDateStr?'地图日期':loadedDateStr===serverLatestStr?'最新更新':'历史记录';state.dataset.status=requestedDateStr?'loading':loadedDateStr===serverLatestStr&&loadedDateStr?'latest':'history';}
+}
+syncDateControls();
 
 if (openCalBtn && calendarPopup) {
-  openCalBtn.onclick = () => calendarPopup.classList.toggle('hidden');
+  openCalBtn.onclick = () => { const open = calendarPopup.classList.contains('hidden'); closeAllPanelsExtended(); if (open) { calendarPopup.classList.remove('hidden'); openCalendarView(); } };
 }
-if (datePicker) {
-  datePicker.onchange = () => {
-    const [yyyy, mm, dd] = datePicker.value.split('-');
-    const selected = new Date(Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd)));
-    if (latestDate && selected > latestDate) {
-      showMessage('当日暂未更新');
-      updateDate(latestDate);
-    } else {
-      updateDate(selected);
-    }
-    calendarPopup?.classList.add('hidden');
-  };
+// Custom calendar: UTC only, fixed 6-week layout, enabled dates come from the existing index.
+let calendarMonth = '';
+let calendarMonths = [];
+const calGrid=document.getElementById('cal-grid');
+const calMonths=document.getElementById('cal-months');
+const calLabel=document.getElementById('cal-month-label');
+const calPrev=document.getElementById('cal-prev'),calNext=document.getElementById('cal-next');
+function setMonthMenu(open){
+  calMonths.classList.toggle('hidden',!open);calGrid.classList.toggle('hidden',open);
+  document.getElementById('cal-week').classList.toggle('hidden',open);calLabel.setAttribute('aria-expanded',String(open));
 }
+function openCalendarView(){
+  calendarMonths=[...new Set(availableDateStrs.map(d=>d.slice(0,7)))];
+  const preferred=(requestedDateStr||loadedDateStr||serverLatestStr||'').slice(0,7);
+  calendarMonth=calendarMonths.includes(preferred)?preferred:calendarMonths.at(-1)||'';
+  setMonthMenu(false);renderCalendar();
+}
+function renderCalendar(){
+  if(!calendarMonth)return;
+  const [year,month]=calendarMonth.split('-').map(Number);
+  const idx=calendarMonths.indexOf(calendarMonth);
+  calPrev.disabled=idx<=0;calNext.disabled=idx>=calendarMonths.length-1;
+  calLabel.firstElementChild.textContent=year+' 年 '+month+' 月';
+  const dates=new Set(availableDateStrs),first=new Date(Date.UTC(year,month-1,1)),start=(first.getUTCDay()+6)%7;
+  const selected=requestedDateStr||loadedDateStr;
+  const frag=document.createDocumentFragment();
+  for(let i=0;i<42;i++){
+    const date=new Date(Date.UTC(year,month-1,1+i-start)),key=formatDate(date);
+    const day=document.createElement('button');day.type='button';day.className='cal-day';
+    day.textContent=String(date.getUTCDate());day.dataset.date=key;day.setAttribute('aria-label',key);
+    const same=date.getUTCMonth()===month-1,enabled=same&&dates.has(key);
+    day.disabled=!enabled;day.classList.toggle('outside',!same);day.classList.toggle('available',enabled);
+    day.setAttribute('aria-pressed',String(key===selected&&enabled));
+    if(enabled)day.onclick=()=>{calendarPopup.classList.add('hidden');openCalBtn.focus({preventScroll:true});updateDate(parseDate(key));};
+    frag.appendChild(day);
+  }
+  calGrid.replaceChildren(frag);
+  const mf=document.createDocumentFragment();
+  for(const key of calendarMonths.slice().reverse()){
+    const btn=document.createElement('button');btn.type='button';btn.className='cal-month-option';btn.textContent=key.replace('-',' 年 ')+' 月';
+    btn.setAttribute('aria-pressed',String(key===calendarMonth));
+    btn.onclick=()=>{calendarMonth=key;setMonthMenu(false);renderCalendar();calLabel.focus({preventScroll:true});};mf.appendChild(btn);
+  }
+  calMonths.replaceChildren(mf);
+}
+function stepCalendarMonth(n){
+  const next=calendarMonths[calendarMonths.indexOf(calendarMonth)+n];
+  if(next){calendarMonth=next;setMonthMenu(false);renderCalendar();}
+}
+calPrev.onclick=()=>stepCalendarMonth(-1);calNext.onclick=()=>stepCalendarMonth(1);
+calLabel.onclick=()=>setMonthMenu(calMonths.classList.contains('hidden'));
+calGrid.addEventListener('keydown',e=>{
+  const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];if(!step)return;
+  const buttons=[...calGrid.children],i=buttons.indexOf(document.activeElement);if(i<0)return;
+  e.preventDefault();for(let n=i+step;n>=0&&n<buttons.length;n+=Math.sign(step)){if(!buttons[n].disabled){buttons[n].focus();break;}}
+});
 if (todayBtn) {
-  todayBtn.onclick = () => {
-    const today = new Date();
-    const selected = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
-    if (latestDate && selected > latestDate) {
-      showMessage('当日暂未更新');
-      updateDate(latestDate);
-    } else {
-      updateDate(selected);
-    }
-    calendarPopup?.classList.add('hidden');
-  };
+  todayBtn.onclick = () => { if (latestDate) updateDate(latestDate); calendarPopup?.classList.add('hidden'); };
 }
 if (closeCalBtn && calendarPopup) {
   closeCalBtn.onclick = () => calendarPopup.classList.add('hidden');
 }
-if (jumpLatestBtn) {
-  jumpLatestBtn.onclick = () => {
-    if (latestDate) {
-      updateDate(latestDate);   // 直接跳到服务器最新那天
-    } else {
-      // 兜底：如果还没拉到 latest，就用“今天”
-      const today = new Date();
-      const d = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
-      updateDate(d);
-    }
-  };
-}
+if (jumpLatestBtn) jumpLatestBtn.onclick = () => { if (latestDate) updateDate(latestDate); };
 
 /* ===================== 更新面板（打开/关闭） ===================== */
-const bellButton        = document.querySelector('.icon-group .icon:nth-child(3)');
+const bellButton        = document.getElementById('btn-updates');
 const updatePanel       = document.getElementById('update-panel');
 const closeUpdatePanel  = document.getElementById('close-update-panel');
 const updateList        = document.getElementById('update-list');
 
 // ℹ️ 信息按钮
-const infoIcon    = document.querySelector('.icon-group .icon:nth-child(4)');
+const infoIcon    = document.getElementById('btn-info');
 const infoPanel   = document.getElementById('info-panel');
 const closeInfoBtn= document.getElementById('close-info-panel');
 
 // 🌐 经纬度搜索按钮与面板
-const globeIcon   = document.querySelector('.icon-group .icon:nth-child(2)');
+const globeIcon   = document.getElementById('btn-geo');
 const geoPanel    = document.getElementById('geo-panel');
 const closeGeoBtn = document.getElementById('close-geo-panel');
 const geoInput    = document.getElementById('geo-input');
@@ -560,7 +455,7 @@ if (bellButton && updatePanel) {
   bellButton.onclick = () => {
     const isHidden = updatePanel.classList.contains('hidden');
     closeAllPanelsExtended();         // 先关掉别的
-    if (isHidden) updatePanel.classList.remove('hidden');
+    if (isHidden) { updatePanel.classList.remove('hidden'); syncSelectedToList(); }
   };
   if (closeUpdatePanel) {
     closeUpdatePanel.onclick = () => updatePanel.classList.add('hidden');
@@ -574,8 +469,7 @@ if (infoIcon && infoPanel) {
     closeAllPanelsExtended();         // 先关掉别的
     if (isHidden) {
       infoPanel.classList.remove('hidden');
-      const dateStr = currentDateEl?.textContent?.trim();
-      if (dateStr) renderInfoPanel(dateStr);
+      if (loadedDateStr) renderInfoPanel(loadedDateStr);
     }
   };
   if (closeInfoBtn) {
@@ -608,7 +502,7 @@ if (closeGeoBtn){
 (() => {
   // === 外部配置（可选） ===
   // 预览页：在引入本文件前写 <script>window.TrenchConfig={autoShow:true}</script>
-  const CFG = Object.assign({ autoShow: false }, window.TrenchConfig || {});
+  const CFG = Object.assign({ autoShow: new URLSearchParams(location.search).get('autoShow') === '1' }, window.TrenchConfig || {});
 
   // === 配置 ===
   const CHUNK_URLS = [
@@ -865,7 +759,7 @@ if (closeGeoBtn){
       await loadAndRenderForView();
     } catch (e) {
       console.error('Failed to init trench:', e);
-      alert('无法加载战壕数据，请稍后再试。');
+      showMessage('无法加载图层，请稍后再试。','error');
       // 回滚可见状态
       trenchVisible = false;
       if (trenchLayer && map.hasLayer(trenchLayer)) {
@@ -902,7 +796,12 @@ if (closeGeoBtn){
   // 绑定按钮（主站）
   const btn = document.getElementById('btn-trench');
   if (btn) {
-    btn.addEventListener('click', toggleTrench);
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      btn.disabled = true; btn.setAttribute('aria-busy','true');
+      try { await toggleTrench(); } catch {} finally { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.setAttribute('aria-pressed',String(trenchVisible)); }
+    });
+    btn.setAttribute('aria-pressed','false');
   } else {
     console.warn('[trench] #btn-trench not found; use Trench.open()/close()/toggle().');
   }
@@ -936,7 +835,7 @@ if (closeGeoBtn){
 })();
 
 /* ===================== Ruler 运行时状态与工具 ===================== */
-const rulerIcon      = document.querySelector('.sidebar-section.middle .icon-group .icon:nth-child(2)'); // 📏
+const rulerIcon      = document.getElementById('btn-ruler'); // 📏
 const rulerPanel     = document.getElementById('ruler-panel');          // 你已有的面板
 const closeRulerBtn  = document.getElementById('close-ruler-panel');    // 面板右上角 ✕
 const rulerDistEl    = document.getElementById('ruler-distance');       // 距离数值
@@ -1120,7 +1019,7 @@ if (closeRulerBtn){
 
 /* ===================== ✏️ 绘图工具 ===================== */
 /* 绑定元素 */
-const drawIcon        = document.querySelector('.sidebar-section.middle .icon-group .icon:nth-child(3)'); // ✏️
+const drawIcon        = document.getElementById('btn-draw'); // ✏️
 const drawPanel       = document.getElementById('draw-panel');
 const closeDrawBtn    = document.getElementById('close-draw-panel');
 const drawUndoBtn     = document.getElementById('draw-undo');
@@ -1145,7 +1044,7 @@ let freehand   = null;         // pen 模式的折线
 
 // —— note 模式下的左键点击：第一次点击放置文本框；若已在编辑，则单纯退出编辑 —— //
 function onMapClickNoteMode(e){
-  if (!drawActive || drawMode !== 'note') return;
+  if (!drawActive || drawMode !== 'note' || (touchLayout.matches && !touchDrawEnabled)) return;
 
   // 若当前已有一个批注处于编辑状态，则这次点击仅用于“结束编辑”，不新建
   if (noteEditing) {
@@ -1301,13 +1200,15 @@ if (closeDrawBtn) closeDrawBtn.onclick = () => { drawPanel.classList.add('hidden
 // —— 初始化调色板 —— //
 if (drawColorsWrap) {
   DRAW_COLORS.forEach((c, i) => {
-    const sw = document.createElement('div');
+    const sw = document.createElement('button');
+    sw.type = 'button'; sw.title = '颜色 '+c; sw.setAttribute('aria-label','颜色 '+c); sw.setAttribute('aria-pressed',String(i === 0));
     sw.className = 'draw-color' + (i === 0 ? ' selected' : '');
-    sw.style.background = c;
+    const chip=document.createElement('span');chip.className='color-chip';chip.style.background=c;sw.appendChild(chip);
     sw.dataset.color = c;
     sw.onclick = () => {
       drawColor = c;
-      [...drawColorsWrap.children].forEach(el => el.classList.remove('selected'));
+      document.getElementById('draw-color-name').textContent=c.toUpperCase();
+      [...drawColorsWrap.children].forEach(el => { el.classList.toggle('selected',el===sw); el.setAttribute('aria-pressed',String(el===sw)); });
       sw.classList.add('selected');
       // 更新进行中的临时图层颜色
       if (tempLayer && tempLayer.setStyle) tempLayer.setStyle({ color: drawColor, fillColor: drawColor });
@@ -1324,6 +1225,8 @@ if (drawWeightInput && drawWeightVal) {
   drawWeightInput.addEventListener('input', () => {
     drawWeight = +drawWeightInput.value || 3;
     drawWeightVal.textContent = String(drawWeight);
+    const host=document.getElementById('draw-range-host');
+    if(host&&!host.dataset.springReady)host.style.setProperty('--fraction',String((drawWeight-1)/11));
     if (tempLayer && tempLayer.setStyle) tempLayer.setStyle({ weight: drawWeight });
     if (freehand && freehand.setStyle)  freehand.setStyle({ weight: drawWeight });
   });
@@ -1334,15 +1237,17 @@ document.querySelectorAll('#draw-panel .draw-tool').forEach(btn => {
   btn.addEventListener('click', () => {
     const m = btn.dataset.tool;
     drawMode = m;
+    document.getElementById('draw-tool-name').textContent=btn.getAttribute('aria-label')?.split('（')[0]||m;
+    exitNoteEdit();
+    if(touchLayout.matches && touchDrawEnabled)syncTouchMapGestures();
     // 视觉选中
-    document.querySelectorAll('#draw-panel .draw-tool').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
+    document.querySelectorAll('#draw-panel .draw-tool').forEach(b => { b.classList.toggle('selected',b===btn); b.setAttribute('aria-pressed',String(b===btn)); });
     // 切换工具时清除正在绘制的临时层
     discardTemp();
   });
 });
 // 默认选中画笔
-document.querySelector('#draw-panel .draw-tool[data-tool="pen"]')?.classList.add('selected');
+document.querySelectorAll('#draw-panel .draw-tool').forEach(b=>{const on=b.dataset.tool==='pen';b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on));});
 
 // —— 导出/分享/撤销/清空 —— //
 if (drawUndoBtn)  drawUndoBtn.onclick  = undoLastShape;
@@ -1376,6 +1281,7 @@ function uninstallDrawCursor() {
 function enableDraw(){
   if (drawActive) return;
   drawActive = true;
+  if(touchLayout.matches)setTouchDraw(false);
   map.getContainer().style.cursor = 'crosshair';
   installDrawCursor();
   // 右键绘制（线/箭头/矩形/圆/手绘）
@@ -1391,7 +1297,9 @@ function enableDraw(){
 function disableDraw(){
   if (!drawActive) return;
   drawActive = false;
+  setTouchDraw(false);
   drawing = false;
+  map.dragging.enable();
   uninstallDrawCursor();
   discardTemp();
   map.getContainer().style.cursor = '';
@@ -1404,7 +1312,7 @@ function disableDraw(){
 }
 
 function onEraseIfNeeded(e){
-  if (drawActive && drawMode === 'erase'){
+  if (drawActive && drawMode === 'erase' && (!touchLayout.matches || touchDrawEnabled)){
     eraseAt(e.latlng);
   }
 }
@@ -1476,9 +1384,9 @@ async function shareGeoJSON(){
   const text = JSON.stringify(fc);
   try{
     await navigator.clipboard.writeText(text);
-    showMessage('GeoJSON 已复制到剪贴板');
+    showMessage('GeoJSON 已复制到剪贴板','success');
   }catch{
-    showMessage('复制失败，可尝试导出文件');
+    showMessage('复制失败，可尝试导出文件','error');
   }
 }
 function toGeoJSONFeatureCollection(){
@@ -1944,8 +1852,15 @@ if (updateList) {
   updates.forEach(item => {
     const div = document.createElement('div');
     div.className = 'update-item';
-    div.innerHTML = `${item.date}：${item.summary}`;
-    makePressable(div); // ← 按压效果
+    div.dataset.date = item.date;
+    const dateLabel=document.createElement('span'); dateLabel.className='update-date'; dateLabel.textContent=item.date;
+    const summary=document.createElement('span'); summary.className='update-summary'; summary.innerHTML=item.summary;
+    div.append(dateLabel,summary);
+    div.tabIndex = 0;
+    div.setAttribute('role', 'button');
+    div.querySelectorAll('a[target="_blank"]').forEach(a => { a.rel = 'noopener noreferrer'; a.addEventListener('click', e => e.stopPropagation()); });
+    div.addEventListener('keydown', e => { if (e.target === div && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); div.click(); } });
+    // The list uses one moving selection surface, never scale individual rows.
     div.onclick = () => {
       const [yyyy, mm, dd] = item.date.split('-');
       const date = new Date(Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd)));
@@ -1958,60 +1873,29 @@ if (updateList) {
 }
 
 /* ===================== 永久选中高亮（列表内） ===================== */
-function setSelectedUpdateItem(dateStr){
-  const list = document.getElementById('update-list') || document.querySelector('.update-list');
-  if (!list) return;
-
-  // 1) 解除旧的“选中外壳”
-  list.querySelectorAll('.selected-frame').forEach(frame => {
-    const inner = frame.firstElementChild;              // .update-item
-    if (inner) frame.replaceWith(inner);                // 解包
-  });
-
-  // 2) 找到目标项
-  const item = Array.from(list.querySelectorAll('.update-item'))
-    .find(el => el.textContent.trim().startsWith(dateStr + '：'));
-  if (!item) return;
-
-  // 3) 若已在外壳中就不用重复包
-  if (item.parentElement && item.parentElement.classList.contains('selected-frame')) {
-    // 仍要保证滚动到可见
-    scrollItemIntoView(list, item.parentElement);
-    return;
-  }
-
-  // 4) 创建“黑框外壳”，把选中项包进去
-  const frame = document.createElement('div');
-  frame.className = 'selected-frame';      // 黑色外框容器
-  item.replaceWith(frame);
-  frame.appendChild(item);
-
-  // 5) 滚动到“接近中间”的位置（以外壳作为目标）
-  scrollItemIntoView(list, frame);
+function setSelectedUpdateItem(dateStr, scroll=true){
+  const list=document.getElementById('update-list');if(!list)return;
+  const old=list.querySelector('.update-item.selected');
+  const next=dateStr?[...list.querySelectorAll('.update-item')].find(el=>el.dataset.date===dateStr):null;
+  if(old&&old!==next){old.classList.remove('selected');old.setAttribute('aria-current','false');}
+  if(next&&old!==next){next.classList.add('selected');next.setAttribute('aria-current','date');}
+  let lens=list.querySelector('.update-lens');
+  if(!lens){lens=document.createElement('div');lens.className='update-lens';lens.setAttribute('aria-hidden','true');list.prepend(lens);}
+  if(!next||!list.getClientRects().length){lens.classList.remove('visible');return;}
+  const a=list.getBoundingClientRect(),r=next.getBoundingClientRect();
+  const y=r.top-a.top+list.scrollTop;
+  lens.style.height=r.height+'px';lens.style.transform='translate3d(0,'+y+'px,0)';
+  lens.classList.add('visible');
+  if(scroll&&(r.top<a.top||r.bottom>a.bottom))list.scrollTo({top:Math.max(0,y-(list.clientHeight-r.height)/2),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }
-
-// 小工具：把目标滚到列表中间附近
-function scrollItemIntoView(list, target){
-  const top = target.offsetTop;
-  const bottom = top + target.offsetHeight;
-  const viewTop = list.scrollTop;
-  const viewBottom = viewTop + list.clientHeight;
-  if (top < viewTop || bottom > viewBottom){
-    list.scrollTo({
-      top: Math.max(0, top - (list.clientHeight - target.offsetHeight) / 2),
-      behavior: 'smooth'
-    });
-  }
-}
-
 function syncSelectedToList(){
-  const dateStr = currentDateEl?.textContent?.trim();
+  const dateStr = requestedDateStr || loadedDateStr;
   if (dateStr) setSelectedUpdateItem(dateStr);
 }
 
 /* ===================== 按压效果：缩小 + 黑色外框 ===================== */
 function makePressable(el){
-  if (!el) return;
+  if (!el || el.classList.contains('button-pressable')) return;
   el.classList.add('button-pressable');
   // 指针按下/抬起
   el.addEventListener('pointerdown', () => el.classList.add('is-pressed'));
@@ -2065,11 +1949,16 @@ function goToLatLng(){
   const v = geoInput?.value || '';
   const ll = parseLatLng(v);
   if (!ll){
-    showMessage('坐标格式不正确，请输入“纬度, 经度”，例如：48.25292, 37.22646');
+    geoInput?.setAttribute('aria-invalid','true');
+    const hint=document.querySelector('.geo-hint');if(hint)hint.textContent='请输入有效的纬度和经度。';
+    showMessage('坐标格式不正确','error');
     return;
   }
 
-  map.setView([ll.lat, ll.lng]); // 如果需要固定缩放：, 13
+  geoInput?.removeAttribute('aria-invalid');
+  const hint=document.querySelector('.geo-hint');if(hint)hint.textContent='输入坐标，前往指定区域';
+  if(touchLayout.matches)geoInput?.blur();
+  map.setView([ll.lat, ll.lng]);
 
   if (!window.geoMarker){
     window.geoMarker = L.marker([ll.lat, ll.lng]).addTo(map);
@@ -2081,6 +1970,7 @@ function goToLatLng(){
 // 点击按钮或按回车触发定位
 if (geoGoBtn) geoGoBtn.onclick = goToLatLng;
 if (geoInput){
+  geoInput.addEventListener('input',()=>{geoInput.removeAttribute('aria-invalid');const hint=document.querySelector('.geo-hint');if(hint)hint.textContent='输入坐标，前往指定区域';});
   geoInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') goToLatLng();
   });
@@ -2136,6 +2026,7 @@ const toThsKm2 = v => (v / 1_000_000 / 1000);          // m² → 千平方公�
 const fmtThs   = v => `${toThsKm2(v).toFixed(3)} ths. km²`;
 const fmtPct   = v => `${(v * 100).toFixed(2)}%`;
 const fmtDelta = v => {
+  if (!Number.isFinite(v)) return '—';
   const km2 = (v / 1_000_000).toFixed(1);               // km²
   return (v === 0) ? '±0.0 km²' : (v > 0 ? `+${km2} km²` : `${km2} km²`);
 };
@@ -2144,6 +2035,7 @@ const fmtDelta = v => {
 function addRow(wrap, labelText, color, curVal, pct, delta){
   const row = document.createElement('div');
   row.className = 'info-row';
+  row.style.setProperty('--metric-color',color);
 
   // dot
   const dot = document.createElement('span');
@@ -2162,6 +2054,7 @@ function addRow(wrap, labelText, color, curVal, pct, delta){
   bar.className = 'info-bar';
   bar.style.background = color;
   bar.style.width = `${(Math.min(Math.max(pct, 0), 1) * 100).toFixed(2)}%`;
+  barWrap.setAttribute('aria-hidden','true');
   barWrap.appendChild(bar);
 
   // Row3 左：面积 + Δ
@@ -2183,7 +2076,11 @@ function addRow(wrap, labelText, color, curVal, pct, delta){
 }
 
 // —— 主渲染：把 “总暂时被占” 也用 addRow —— //
+let infoRequest = 0;
 async function renderInfoPanel(dateStr){
+  const requestId = ++infoRequest;
+  const panelContent = document.getElementById('info-content');
+  if (panelContent) { panelContent.innerHTML='<div class="panel-state"><span class="ui-spinner" aria-hidden="true"></span><span>加载中…</span></div>'; panelContent.setAttribute('aria-busy','true'); }
   const curUrl  = `data/frontline-${dateStr}.json`;
   const prevStr = getPrevAvailable(dateStr);
   const prevUrl = prevStr ? `data/frontline-${prevStr}.json` : null;
@@ -2192,17 +2089,19 @@ async function renderInfoPanel(dateStr){
   try{
     const r = await fetch(curUrl); if (!r.ok) throw 0;
     cur = await r.json();
-  }catch{ cur = { type:'FeatureCollection', features:[] }; }
+  }catch{ if (requestId === infoRequest && panelContent) {panelContent.textContent='无法读取当日统计';panelContent.removeAttribute('aria-busy');} return; }
 
   if (prevUrl){
     try{
       const r2 = await fetch(prevUrl); if (!r2.ok) throw 0;
       prev = await r2.json();
-    }catch{ prev = { type:'FeatureCollection', features:[] }; }
+    }catch{ prev = null; }
   }else{
-    prev = { type:'FeatureCollection', features:[] };
+    prev = null;
   }
+  if (requestId !== infoRequest || dateStr !== loadedDateStr) return;
 
+  panelContent?.removeAttribute('aria-busy');
   const curSum  = sumAreasByType(cur);
   const prevSum = sumAreasByType(prev);
 
@@ -2231,10 +2130,10 @@ async function renderInfoPanel(dateStr){
   const pctLib     = L / denomLib;
 
   // 变化量
-  const dA = A - A_prev;
-  const dB = B - B_prev;
-  const dT = T - (A_prev + B_prev);
-  const dL = L - L_prev;
+  const dA = prev ? A - A_prev : NaN;
+  const dB = prev ? B - B_prev : NaN;
+  const dT = prev ? T - (A_prev + B_prev) : NaN;
+  const dL = prev ? L - L_prev : NaN;
 
   // 渲染
   const wrap = document.getElementById('info-content');
@@ -2256,25 +2155,6 @@ async function renderInfoPanel(dateStr){
   addRow(wrap, LBL_LIB,    C_LIB,    L, pctLib,   dL);
   addRow(wrap, LBL_TOTAL,  C_TOTAL,  T, pctTotal, dT);   // 样式统一
 }
-
-/* ========== 当日期变化时，若信息面板是打开的则刷新 ========== */
-const __oldUpdateDate = updateDate;
-updateDate = function(date){
-  __oldUpdateDate(date);
-
-  const dateStr = currentDateEl?.textContent?.trim();
-
-  // 如果当前日期就是服务器声明的“最新日期”，则认为用户已经“看到最新”，记一笔并关掉小红点
-  if (dateStr && serverLatestStr && dateStr === serverLatestStr) {
-    safeSetLatestSeen(serverLatestStr);
-    setUpdateBadge(false);
-  }
-
-  // 信息面板开着的话，顺便刷新一下统计
-  if (infoPanel && !infoPanel.classList.contains('hidden')){
-    if (dateStr) renderInfoPanel(dateStr);
-  }
-};
 
 /* ===================== 右键 / 长按：在该点放置定位标记并显示坐标 ===================== */
 
@@ -2300,33 +2180,32 @@ function buildCoordPopup(latlng) {
   const wrap = document.createElement('div');
   wrap.className = 'coord-card';
   wrap.innerHTML = `
-    <div class="coord-title">坐标（左键关闭）</div>
+    <div class="coord-title">地图坐标 <span>点击地图关闭</span></div>
     <div class="coord-row">
       <div class="coord-label">WGS-84</div>
       <div class="coord-value">${wgs}</div>
-      <button class="coord-copy" data-copy="${wgs}" title="复制">📋</button>
+      <button class="coord-copy" data-copy="${wgs}" title="复制" aria-label="复制坐标"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
     </div>
     <div class="coord-row">
       <div class="coord-label">MGRS</div>
       <div class="coord-value">${mgrs}</div>
-      <button class="coord-copy" data-copy="${mgrs}" title="复制">📋</button>
+      <button class="coord-copy" data-copy="${mgrs}" title="复制" aria-label="复制坐标"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
     </div>
   `;
-  // 绑定复制
   wrap.querySelectorAll('.coord-copy').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const txt = btn.getAttribute('data-copy') || '';
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(txt);
-      } else {
-        // 兜底
-        const ta = document.createElement('textarea');
-        ta.value = txt;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-      }
+    makePressable(btn);
+    btn.addEventListener('click', async () => {
+      const txt=btn.getAttribute('data-copy')||'';
+      if(!txt||txt==='—'){showMessage('没有可复制的坐标','error');return;}
+      try{
+        if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(txt);
+        else{
+          const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+          try{if(!document.execCommand('copy'))throw Error('copy failed');}finally{ta.remove();}
+        }
+        showMessage('坐标已复制','success');btn.dataset.copied='true';
+        setTimeout(()=>delete btn.dataset.copied,1000);
+      }catch{showMessage('无法复制坐标','error');}
     });
   });
   return wrap;
@@ -2369,11 +2248,11 @@ map.getContainer().addEventListener('contextmenu', (ev) => {
 }, { passive: false });
 
 // —— 移动端：长按 —— //
-//let __lpTimer = null;
-//let __lpLatLng = null;
+let __lpTimer = null;
+let __lpLatLng = null;
 
 map.on('touchstart', (e) => {
-  if (drawActive) return; // 绘图时禁用长按生成坐标
+  if (drawActive || rulerActive) return; // 绘图或测量时禁用长按
   const touch = e.originalEvent.touches[0];
   if (!touch) return;
   __lpLatLng = map.mouseEventToLatLng(touch);
@@ -2387,7 +2266,7 @@ map.on('touchstart', (e) => {
 map.on('touchmove', (e) => {
   const touch = e.originalEvent.touches[0];
   if (!touch) return;
-  __lpLatLng = map.mouseEventToLatLng(touch); // 跟随手指刷新候选点
+  clearTimeout(__lpTimer); __lpTimer = null; __lpLatLng = null; // 拖动地图不是长按
 });
 
 map.on('touchend touchcancel', () => {
@@ -2405,18 +2284,11 @@ map.on('click', (e) => {
   }
 });
 
-// 关闭 Leaflet 双击放大
-map.doubleClickZoom.disable();
-
-// 双击创建 map notes
-map.off('click', onMapClickCreateMapNote);
-map.on('dblclick', onMapDblClickCreateMapNote);
-
 // ★ 一次性创建右键编辑条
 const _fmtBar = document.createElement('div');
 _fmtBar.id = 'note-format-bar';
 _fmtBar.innerHTML = `
-  <select id="fmt-font">
+  <select id="fmt-font" aria-label="字体">
     <option value="">字体</option>
     <!-- 中文无衬线（推荐默认） -->
     <option value='"Noto Sans SC","PingFang SC","Microsoft YaHei","Source Han Sans SC","Hiragino Sans GB",Arial,Helvetica,sans-serif'>
@@ -2436,7 +2308,7 @@ _fmtBar.innerHTML = `
     <option value='Segoe UI,Arial,Helvetica,sans-serif'>Segoe UI</option>
     <option value='Helvetica,Arial,sans-serif'>Helvetica</option>
   </select>
-  <select id="fmt-size">
+  <select id="fmt-size" aria-label="字号">
     <option value="">字号</option>
     <option value="12">12</option>
     <option value="14">14</option>
@@ -2448,9 +2320,9 @@ _fmtBar.innerHTML = `
     <option value="32">32</option>
   </select>
   <span class="divider"></span>
-  <button id="fmt-bold"><b>B</b></button>
-  <button id="fmt-italic"><i>I</i></button>
-  <button id="fmt-underline"><u>U</u></button>
+  <button id="fmt-bold" title="粗体" aria-label="粗体"><b>B</b></button>
+  <button id="fmt-italic" title="斜体" aria-label="斜体"><i>I</i></button>
+  <button id="fmt-underline" title="下划线" aria-label="下划线"><u>U</u></button>
 `;
 document.body.appendChild(_fmtBar);
 
@@ -2506,10 +2378,10 @@ function showFormatBar(x, y){
   if (!bar) return;
   bar.style.display = 'flex';
   // 简单避让视口边缘
-  const w = 320, h = 42;
+  const {width:w,height:h} = bar.getBoundingClientRect();
   const vw = window.innerWidth, vh = window.innerHeight;
-  const left = Math.min(x, vw - w - 8);
-  const top  = Math.min(y, vh - h - 8);
+  const left = Math.max(8,Math.min(x, vw - w - 8));
+  const top  = Math.max(8,Math.min(y, vh - h - 8));
   bar.style.left = `${left}px`;
   bar.style.top  = `${top}px`;
 }
@@ -2581,389 +2453,201 @@ function applyUnderline(){ document.execCommand('underline'); }
   });
 })();
 
-async function onMapClickCreateMapNote(e) {
-  // 1) 不要干扰你现有工具
-  if (rulerActive) return;
-  if (drawActive) return;
+// Initialize after all declarations and handlers.
+loadAvailableDates().catch(err => { console.error(err); showMessage('地图初始化失败','error'); });
 
-  // 2) 如果点到 UI（面板、按钮、popup），别触发新增
-  const t = e.originalEvent?.target;
-  if (t && (t.closest?.('.panel') || t.closest?.('.leaflet-popup') || t.closest?.('.icon-group'))) {
-    return;
+// Keep native dock state synchronized with the actual visible panel.
+(() => {
+  const pairs = [['btn-geo','geo-panel'],['btn-updates','update-panel'],['btn-info','info-panel'],['btn-basemap','basemap-panel'],['btn-ruler','ruler-panel'],['btn-draw','draw-panel'],['open-calendar','calendar-popup']];
+  for (const [buttonId, panelId] of pairs) {
+    const button=document.getElementById(buttonId),panel=document.getElementById(panelId);
+    if(!button||!panel)continue;
+    button.setAttribute('aria-controls',panelId);
+    const sync=()=>button.setAttribute('aria-expanded',String(!panel.classList.contains('hidden')));
+    new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['class']});sync();
   }
+})();
 
-  // 3) 这里用最粗暴的 prompt；你之后可以换成自定义 modal
-  const title = prompt("新增 Map Note：标题（必填）");
-  if (!title || !title.trim()) return;
-
-  const body = prompt("正文（可选）") || "";
-  const link_url = prompt("链接 URL（可选）") || "";
-  const link_text = link_url ? (prompt("链接文字（可选）") || "") : "";
-
-  const payload = {
-    lat: e.latlng.lat,
-    lng: e.latlng.lng,
-    title: title.trim(),
-    body,
-    link_url,
-    link_text
-  };
-
-  let res;
-  try {
-    res = await fetch(`${MAP_NOTES_API}/api/notes`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      cache: "no-store",
-      body: JSON.stringify(payload)
-    });
-  } catch (err) {
-    alert("提交失败：网络错误");
-    return;
+// Shared disclosure, focus restoration, and tooltip behavior; map tools retain their existing handlers.
+(() => {
+  const pairs=[['btn-geo','geo-panel'],['btn-updates','update-panel'],['btn-info','info-panel'],['btn-basemap','basemap-panel'],['btn-ruler','ruler-panel'],['btn-draw','draw-panel'],['open-calendar','calendar-popup']];
+  for(const [buttonId,panelId] of pairs){
+    const trigger=document.getElementById(buttonId),panel=document.getElementById(panelId);
+    if(!trigger||!panel)continue;
+    panel.setAttribute('role','region');
+    const heading=panel.querySelector('.calendar-header strong,.update-header strong,.update-header>span,.panel-title');
+    if(heading){heading.id=panelId+'-title';panel.setAttribute('aria-labelledby',heading.id);}
+    const close=panel.querySelector('.close-btn');
+    close?.addEventListener('click',()=>trigger.focus({preventScroll:true}));
   }
-
-  if (!res.ok) {
-    const txt = await res.text().catch(() => "");
-    alert(`提交失败：HTTP ${res.status}\n${txt}`);
-    return;
-  }
-
-  const created = await res.json().catch(() => null);
-  if (!created || !created.id) {
-    alert("提交失败：返回数据不正确");
-    return;
-  }
-
-  // 只在内存保存 edit_token
-  if (created.edit_token) noteEditTokens.set(created.id, created.edit_token);
-
-  // 本地显示一个 pending note（你也可以不显示，等审核）
-  addPendingNoteMarker({
-    id: created.id,
-    status: "pending",
-    ...payload
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape'||e.defaultPrevented||noteEditing)return;
+    const open=pairs.find(([,id])=>!document.getElementById(id)?.classList.contains('hidden'));
+    if(open){e.preventDefault();closeAllPanelsExtended();document.getElementById(open[0])?.focus({preventScroll:true});}
   });
-}
-
-function addPendingNoteMarker(n) {
-  const mk = L.circleMarker([n.lat, n.lng], {
-      pane: 'mapNotePane',
-      renderer: mapNoteSvgRenderer,
-      radius: 10,
-      stroke: true,      // 必须开启 stroke，CSS 才能扩充热区
-      weight: 0,         // JS 不画边框，交给 CSS 的 box-shadow
-      fillColor: '#ffff00', 
-      fillOpacity: 1,
-      interactive: true,
-      className: 'map-note-dot' // 关键类名
-  }).addTo(notesLayer);
-
-  mk.bindPopup(renderPendingPopupHTML(n), NOTE_POPUP_OPTS);
-  mk.openPopup();
-}
-
-function renderPendingPopupHTML(n) {
-  const esc = (s) => String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-
-  const canEdit = noteEditTokens.has(n.id);
-
-  return `
-    <div class="note-popup">
-      <div style="font-weight:700;margin-bottom:6px">${esc(n.title)}</div>
-      <div style="opacity:.75;margin-bottom:6px">状态：pending（待审核）</div>
-      ${n.body ? `<pre class="note-body" style="opacity:.95;margin:6px 0 0;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;">${esc(n.body)}</pre>` : ""}
-      ${(n.link_url) ? `<div style="margin-top:6px"><a href="${esc(n.link_url)}" target="_blank" rel="noopener">${esc(n.link_text || n.link_url)}</a></div>` : ""}
-      ${canEdit ? `<button data-note-edit="${esc(n.id)}" style="margin-top:10px">Edit</button>` : ""}
-    </div>
-  `;
-}
-
-document.addEventListener("click", async (ev) => {
-  const btn = ev.target?.closest?.("button[data-note-edit]");
-  if (!btn) return;
-
-  const id = btn.getAttribute("data-note-edit");
-  const token = noteEditTokens.get(id);
-  if (!token) return;
-
-  // 简易：只改 title/body/link
-  const title = prompt("修改标题（必填）");
-  if (!title || !title.trim()) return;
-  const body = prompt("修改正文（可选）") || "";
-  const link_url = prompt("修改链接 URL（可选）") || "";
-  const link_text = link_url ? (prompt("修改链接文字（可选）") || "") : "";
-
-  const patch = { title: title.trim(), body, link_url, link_text };
-
-  let res;
-  try {
-    res = await fetch(`${MAP_NOTES_API}/api/notes/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Edit-Token": token
-      },
-      cache: "no-store",
-      body: JSON.stringify(patch)
-    });
-  } catch {
-    alert("编辑失败：网络错误");
-    return;
+  document.querySelectorAll('button,.bm-item').forEach(makePressable);
+  const tip=document.getElementById('ui-tooltip');
+  let timer,owner=null;
+  function hide(){clearTimeout(timer);tip.hidden=true;owner=null;}
+  function show(el){
+    hide(); if(!el||el.disabled||!el.dataset.tooltip)return;
+    owner=el;timer=setTimeout(()=>{
+      if(owner!==el)return;
+      tip.textContent=el.dataset.tooltip;tip.hidden=false;
+      const b=el.getBoundingClientRect(),t=tip.getBoundingClientRect();
+      const sidebar=el.closest('#sidebar'),side=sidebar&&innerWidth>700;
+      const x=side?b.right+10:b.left+(b.width-t.width)/2;
+      const y=side?b.top+(b.height-t.height)/2:b.bottom+8;
+      tip.style.left=Math.max(8,Math.min(x,innerWidth-t.width-8))+'px';
+      tip.style.top=Math.max(8,Math.min(y,innerHeight-t.height-8))+'px';
+    },350);
   }
-
-  if (!res.ok) {
-    const txt = await res.text().catch(() => "");
-    alert(`编辑失败：HTTP ${res.status}\n${txt}`);
-    return;
-  }
-
-  alert("已更新（仍需审核）");
-});
-
-/* ===================== Map Note Modal UI（替代 prompt） ===================== */
-let _mapNoteModalEl = null;
-let _mapNoteModalState = { latlng: null, submitting: false };
-
-function ensureMapNoteModal(){
-  if (_mapNoteModalEl) return _mapNoteModalEl;
-
-  const el = document.createElement('div');
-  el.id = 'mapnote-modal';
-  el.className = 'mn hidden';
-  el.innerHTML = `
-    <div class="mn__backdrop" data-mn-close="1"></div>
-    <div class="mn__card" role="dialog" aria-modal="true" aria-label="Add Map Note">
-      <div class="mn__header">
-        <div class="mn__title">Add Map Note</div>
-        <button class="mn__x" type="button" data-mn-close="1" aria-label="Close">×</button>
-      </div>
-
-      <form class="mn__form" id="mn-form">
-        <label class="mn__label">
-          <span>Title <b style="color:#ef4444">*</b></span>
-          <input id="mn-title" class="mn__input" maxlength="120" placeholder="必填：一句话概括" required />
-        </label>
-
-        <label class="mn__label">
-          <span>Body</span>
-          <textarea id="mn-body" class="mn__textarea" rows="4" maxlength="2000" placeholder="可选：补充说明…"></textarea>
-        </label>
-
-        <div class="mn__grid">
-          <label class="mn__label">
-            <span>Link URL</span>
-            <input id="mn-link-url" class="mn__input" maxlength="500" placeholder="https://…" />
-          </label>
-          <label class="mn__label">
-            <span>Link Text</span>
-            <input id="mn-link-text" class="mn__input" maxlength="120" placeholder="可选：链接显示文字" />
-          </label>
-        </div>
-
-        <div class="mn__hint" id="mn-hint"></div>
-
-        <div class="mn__actions">
-          <button class="mn__btn mn__btn--ghost" type="button" data-mn-close="1">Cancel</button>
-          <button class="mn__btn mn__btn--primary" id="mn-submit" type="submit">Submit</button>
-        </div>
-      </form>
-    </div>
-  `;
-  document.body.appendChild(el);
-  _mapNoteModalEl = el;
-
-  // 样式
-  const css = document.createElement('style');
-  css.textContent = `
-    .mn.hidden{display:none}
-    .mn{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center}
-    .mn__backdrop{position:absolute;inset:0;background:rgba(0,0,0,.45);backdrop-filter: blur(2px)}
-    .mn__card{position:relative;width:min(560px,92vw);border-radius:16px;background:rgba(17,23,34,.92);
-      color:#e8edf5;box-shadow:0 18px 60px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.08);overflow:hidden}
-    .mn__header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
-    .mn__title{font:700 16px/1.2 ui-sans-serif,system-ui,Segoe UI,Roboto,Arial}
-    .mn__x{width:32px;height:32px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#e8edf5;
-      font-size:20px;cursor:pointer}
-    .mn__form{padding:14px 16px 16px}
-    .mn__label{display:block;margin-bottom:10px;font:600 12px/1.2 ui-sans-serif,system-ui}
-    .mn__label span{display:block;margin-bottom:6px;opacity:.9}
-    .mn__input,.mn__textarea{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid rgba(255,255,255,.12);
-      background:rgba(0,0,0,.25);color:#e8edf5;padding:10px 12px;outline:none}
-    .mn__textarea{resize:vertical;min-height:88px}
-    .mn__input:focus,.mn__textarea:focus{border-color:rgba(255,255,255,.3)}
-    .mn__grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-    @media (max-width:520px){ .mn__grid{grid-template-columns:1fr} }
-    .mn__hint{min-height:18px;margin:6px 2px 10px;font:500 12px/1.2 ui-sans-serif,system-ui;color:#fbbf24}
-    .mn__hint.ok{color:#34d399}
-    .mn__hint.err{color:#fb7185}
-    .mn__actions{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}
-    .mn__btn{border-radius:12px;padding:10px 14px;border:1px solid rgba(255,255,255,.12);cursor:pointer;
-      font:700 13px/1 ui-sans-serif,system-ui}
-    .mn__btn--ghost{background:transparent;color:#e8edf5}
-    .mn__btn--primary{background:rgba(59,130,246,.9);color:white;border-color:rgba(59,130,246,.2)}
-    .mn__btn[disabled]{opacity:.6;cursor:not-allowed}
-  `;
-  document.head.appendChild(css);
-
-  // 关闭逻辑（点遮罩/点 X/Cancel）
-  el.addEventListener('click', (ev) => {
-    const t = ev.target;
-    if (t && t.getAttribute && t.getAttribute('data-mn-close') === '1') {
-      closeMapNoteModal();
-    }
+  document.querySelectorAll('button[title],.bm-item[title]').forEach(el=>{
+    el.dataset.tooltip=el.title;el.removeAttribute('title');
+    if(!el.getAttribute('aria-label'))el.setAttribute('aria-label',el.dataset.tooltip);
+    el.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')show(el)});
+    el.addEventListener('pointerleave',hide);
+    el.addEventListener('focus',()=>show(el));el.addEventListener('blur',hide);el.addEventListener('click',hide);
   });
+  window.addEventListener('resize',hide,{passive:true});
+})();
 
-  // Esc 关闭
-  document.addEventListener('keydown', (ev) => {
-    if (!_mapNoteModalEl || _mapNoteModalEl.classList.contains('hidden')) return;
-    if (ev.key === 'Escape') closeMapNoteModal();
-  });
-
-  // 提交逻辑
-  const form = el.querySelector('#mn-form');
-  form.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    if (_mapNoteModalState.submitting) return;
-
-    const titleEl = el.querySelector('#mn-title');
-    const bodyEl  = el.querySelector('#mn-body');
-    const urlEl   = el.querySelector('#mn-link-url');
-    const textEl  = el.querySelector('#mn-link-text');
-    const hintEl  = el.querySelector('#mn-hint');
-    const submit  = el.querySelector('#mn-submit');
-
-    const title = (titleEl.value || '').trim();
-    const body = bodyEl.value ?? "";
-    const link_url  = (urlEl.value || '').trim();
-    const link_text = (textEl.value || '').trim();
-
-    if (!title) {
-      hintEl.textContent = 'Title 为必填。';
-      hintEl.className = 'mn__hint err';
-      titleEl.focus();
-      return;
-    }
-    if (link_url && !/^https?:\/\//i.test(link_url)) {
-      hintEl.textContent = 'Link URL 需要以 http:// 或 https:// 开头。';
-      hintEl.className = 'mn__hint err';
-      urlEl.focus();
-      return;
-    }
-
-    // 提交
-    _mapNoteModalState.submitting = true;
-    submit.disabled = true;
-    submit.textContent = 'Submitting…';
-    hintEl.textContent = '';
-    hintEl.className = 'mn__hint';
-
-    const latlng = _mapNoteModalState.latlng;
-    const payload = {
-      lat: latlng.lat,
-      lng: latlng.lng,
-      title,
-      body,
-      link_url,
-      link_text: link_url ? (link_text || '') : ''
+// Native keyboard radio behavior and persistent visual highlight nodes for upstream GlassLens.
+(() => {
+  for(const group of document.querySelectorAll('[data-liquid-segment]')){
+    const items=[...group.querySelectorAll('button')];
+    const sync=()=>{
+      for(const item of items){
+        const on=item.classList.contains('selected');item.setAttribute('role','radio');item.setAttribute('aria-checked',String(on));item.removeAttribute('aria-pressed');item.tabIndex=on?0:-1;
+        let lens=item.querySelector('[data-glass-highlight]');
+        if(on&&!lens){lens=document.createElement('span');lens.dataset.glassHighlight='';lens.setAttribute('aria-hidden','true');item.prepend(lens);}
+        if(!on&&lens)lens.remove();
+      }
     };
-
-    let res;
-    try {
-      res = await fetch(`${MAP_NOTES_API}/api/notes`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        cache: "no-store",
-        body: JSON.stringify(payload)
-      });
-    } catch (err) {
-      console.error("[MapNote] fetch failed:", err);
-      hintEl.textContent = '提交失败：网络错误：' + (err?.message || String(err));
-      hintEl.className = 'mn__hint err';
-      submit.disabled = false;
-      submit.textContent = 'Submit';
-      _mapNoteModalState.submitting = false;
-      return;
-    }
-    if (!res.ok) {
-      const txt = await res.text().catch(() => "");
-      hintEl.textContent = `提交失败：HTTP ${res.status} ${txt ? ('· ' + txt.slice(0,120)) : ''}`;
-      hintEl.className = 'mn__hint err';
-      submit.disabled = false;
-      submit.textContent = 'Submit';
-      _mapNoteModalState.submitting = false;
-      return;
-    }
-
-    const created = await res.json().catch(() => null);
-    if (!created || !created.id) {
-      hintEl.textContent = '提交失败：返回数据不正确';
-      hintEl.className = 'mn__hint err';
-      submit.disabled = false;
-      submit.textContent = 'Submit';
-      _mapNoteModalState.submitting = false;
-      return;
-    }
-
-    // edit_token 仍然只放内存
-    if (created.edit_token) noteEditTokens.set(created.id, created.edit_token);
-
-    // 本地显示 pending
-    addPendingNoteMarker({
-      id: created.id,
-      status: "pending",
-      ...payload
+    sync();group.addEventListener('click',sync);
+    group.addEventListener('keydown',e=>{
+      const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];
+      if(d===undefined&&e.key!=='Home'&&e.key!=='End')return;
+      const i=items.indexOf(document.activeElement);if(i<0)return;e.preventDefault();
+      const next=items[e.key==='Home'?0:e.key==='End'?items.length-1:(i+d+items.length)%items.length];next.click();next.focus();
     });
-
-    hintEl.textContent = '已提交（pending）。';
-    hintEl.className = 'mn__hint ok';
-
-    closeMapNoteModal();
-  });
-
-  return el;
-}
-
-function openMapNoteModal(latlng){
-  const el = ensureMapNoteModal();
-  _mapNoteModalState.latlng = latlng;
-  _mapNoteModalState.submitting = false;
-
-  // reset
-  el.querySelector('#mn-title').value = '';
-  el.querySelector('#mn-body').value = '';
-  el.querySelector('#mn-link-url').value = '';
-  el.querySelector('#mn-link-text').value = '';
-  const hintEl = el.querySelector('#mn-hint');
-  hintEl.textContent = '';
-  hintEl.className = 'mn__hint';
-  const submit = el.querySelector('#mn-submit');
-  submit.disabled = false;
-  submit.textContent = 'Submit';
-
-  el.classList.remove('hidden');
-  setTimeout(() => el.querySelector('#mn-title')?.focus(), 0);
-}
-
-function closeMapNoteModal(){
-  if (!_mapNoteModalEl) return;
-  _mapNoteModalEl.classList.add('hidden');
-}
-
-/* ===================== dblclick 创建 Map Note（替代 click） ===================== */
-async function onMapDblClickCreateMapNote(e) {
-  // 1) 不要干扰你现有工具
-  if (rulerActive) return;
-  if (drawActive) return;
-
-  // 2) 如果点到 UI（面板、按钮、popup），别触发新增
-  const t = e.originalEvent?.target;
-  if (t && (t.closest?.('.panel') || t.closest?.('.leaflet-popup') || t.closest?.('.icon-group'))) {
-    return;
   }
+  const list=document.getElementById('update-list');
+  if(list)new ResizeObserver(()=>{if(!updatePanel.classList.contains('hidden'))setSelectedUpdateItem(requestedDateStr||loadedDateStr,false);}).observe(list);
+})();
 
-  // 3) 打开更好的输入界面
-  openMapNoteModal(e.latlng);
+// Keep decorative WebGL overdraw out of the scrollable content box. The outer
+// glass host is clipped; only the real content can scroll on short viewports.
+(() => {
+  for(const id of ["calendar-popup","geo-panel","ruler-panel","draw-panel","basemap-panel"]){
+    const panel=document.getElementById(id);if(!panel)continue;
+    const header=panel.firstElementChild;if(!header)continue;
+    const body=document.createElement('div');body.className='panel-scroll';
+    while(header.nextSibling)body.appendChild(header.nextSibling);
+    panel.appendChild(body);
+  }
+  const dock=document.getElementById('sidebar');
+  if(dock){const body=document.createElement('div');body.className='dock-scroll';while(dock.firstChild)body.appendChild(dock.firstChild);dock.appendChild(body);}
+})();
+
+// Mobile controls: a deliberate pan/draw switch, so a swipe never accidentally creates a shape.
+const touchLayout=matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)');
+const mapHost=map.getContainer();
+const touchPanBtn=document.getElementById('touch-pan'),touchDrawBtn=document.getElementById('touch-draw');
+let touchDrawEnabled=false,touchPointer=null,gestureState=null;
+const strokeMode=()=>['pen','line','arrow','rect','circle'].includes(drawMode);
+function restoreTouchMapGestures(){
+  if(!gestureState)return;
+  if(gestureState.drag)map.dragging.enable();else map.dragging.disable();
+  if(gestureState.zoom)map.touchZoom.enable();else map.touchZoom.disable();
+  gestureState=null;mapHost.classList.remove('touch-ink');
 }
+function syncTouchMapGestures(){
+  if(drawActive&&touchDrawEnabled&&strokeMode()){
+    if(!gestureState)gestureState={drag:map.dragging.enabled(),zoom:map.touchZoom.enabled()};
+    map.dragging.disable();map.touchZoom.disable();mapHost.classList.add('touch-ink');
+  }else restoreTouchMapGestures();
+}
+function cancelTouchStroke(){
+  if(touchPointer===null)return;
+  const id=touchPointer;touchPointer=null;drawing=false;discardTemp();
+  try{if(mapHost.hasPointerCapture(id))mapHost.releasePointerCapture(id)}catch{}
+}
+function setTouchDraw(on){
+  if(!on)cancelTouchStroke();
+  touchDrawEnabled=!!on&&drawActive&&touchLayout.matches;
+  touchPanBtn?.setAttribute('aria-pressed',String(!touchDrawEnabled));
+  touchDrawBtn?.setAttribute('aria-pressed',String(touchDrawEnabled));
+  const hint=document.getElementById('touch-mode-hint');
+  if(hint)hint.textContent=touchDrawEnabled?'单指在地图上绘制；移动地图时切回移动模式。':'拖动或双指缩放地图，切换后开始绘图。';
+  syncTouchMapGestures();
+}
+touchPanBtn?.addEventListener('click',()=>setTouchDraw(false));
+touchDrawBtn?.addEventListener('click',()=>setTouchDraw(true));
+touchLayout.addEventListener('change',()=>{if(!touchLayout.matches)setTouchDraw(false);});
+function pointerLL(e){return map.mouseEventToLatLng(e);}
+function inkStart(id,point){
+  if(touchPointer!==null)return false;
+  touchPointer=id;onDownRight({latlng:pointerLL(point),originalEvent:{button:2}});return true;
+}
+function inkMove(point){onMoveRight({latlng:pointerLL(point)});}
+function inkEnd(point){
+  inkMove(point);touchPointer=null;onUpRight({latlng:pointerLL(point)});syncTouchMapGestures();
+}
+function inkTarget(e){return drawActive&&touchDrawEnabled&&strokeMode()&&!e.target.closest?.('.leaflet-control,.leaflet-popup,.leaflet-note');}
+// Touch Events are handled directly because Leaflet/browser pointer-to-touch synthesis can
+// cancel a captured PointerEvent when the map's gesture recognizer sees the same touch.
+mapHost.addEventListener('touchstart',e=>{
+  if(!inkTarget(e))return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(e.touches.length!==1){cancelTouchStroke();return;}
+  const t=e.changedTouches[0];if(t)inkStart(t.identifier,t);
+},{capture:true,passive:false});
+mapHost.addEventListener('touchmove',e=>{
+  if(touchPointer===null||!touchDrawEnabled)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(e.touches.length!==1){cancelTouchStroke();return;}
+  const t=Array.from(e.changedTouches).find(t=>t.identifier===touchPointer);if(t)inkMove(t);
+},{capture:true,passive:false});
+mapHost.addEventListener('touchend',e=>{
+  if(touchPointer===null)return;
+  const t=Array.from(e.changedTouches).find(t=>t.identifier===touchPointer);if(!t)return;
+  e.preventDefault();e.stopImmediatePropagation();inkEnd(t);
+},{capture:true,passive:false});
+mapHost.addEventListener('touchcancel',()=>{cancelTouchStroke();syncTouchMapGestures();},{capture:true,passive:false});
+// Stylus pointer events are distinct from touchscreen touch events.
+mapHost.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='pen'||!inkTarget(e)||!e.isPrimary||touchPointer!==null)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(inkStart(e.pointerId,e)){try{mapHost.setPointerCapture(e.pointerId)}catch{}}
+},true);
+mapHost.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='pen'||e.pointerId!==touchPointer)return;
+  e.preventDefault();e.stopImmediatePropagation();inkMove(e);
+},true);
+mapHost.addEventListener('pointerup',e=>{
+  if(e.pointerType!=='pen'||e.pointerId!==touchPointer)return;
+  e.preventDefault();e.stopImmediatePropagation();inkEnd(e);
+  try{if(mapHost.hasPointerCapture(e.pointerId))mapHost.releasePointerCapture(e.pointerId)}catch{}
+},true);
+for(const event of ['pointercancel','lostpointercapture'])mapHost.addEventListener(event,e=>{
+  if(e.pointerType==='pen'&&e.pointerId===touchPointer){cancelTouchStroke();syncTouchMapGestures();}
+},true);
+window.addEventListener('blur',()=>{cancelTouchStroke();syncTouchMapGestures();});
+const vv=window.visualViewport;
+let viewportFrame=0;
+function updateMobileViewport(){
+  if(viewportFrame)return;
+  viewportFrame=requestAnimationFrame(()=>{
+    viewportFrame=0;
+    const h=vv?vv.height:window.innerHeight;
+    const keyboard=Math.max(0,window.innerHeight-h-(vv?.offsetTop||0));
+    document.documentElement.style.setProperty('--ui-vh',h+'px');
+    document.documentElement.style.setProperty('--ui-keyboard',keyboard+'px');
+    document.body.classList.toggle('keyboard-open',touchLayout.matches&&keyboard>100);
+  });
+}
+vv?.addEventListener('resize',updateMobileViewport,{passive:true});
+vv?.addEventListener('scroll',updateMobileViewport,{passive:true});
+window.addEventListener('resize',updateMobileViewport,{passive:true});
+updateMobileViewport();
