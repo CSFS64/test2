@@ -51,8 +51,7 @@ function setBasemap(key){
   if (!next) return;
 
   // 换底图
-  if (baseLayer) map.removeLayer(baseLayer);
-  baseLayer = next.addTo(map);
+  if (baseLayer !== next) { if (baseLayer) map.removeLayer(baseLayer); baseLayer = next.addTo(map); }
 
   // 确保注记覆盖层在上方（如果你希望某些底图不要注记，可在这里按需控制）
   if (!map.hasLayer(labelsOverlay)) labelsOverlay.addTo(map);
@@ -83,19 +82,16 @@ if (!basemapPanel) {
     </div>
     <div class="panel-body">
       <div class="section-title">地图样式</div>
-      <div class="bm-grid">
-        <div class="bm-item selected" data-key="standard" title="标准">
+      <div class="bm-grid" data-liquid-segment data-glass-host role="radiogroup" aria-label="地图样式">
+        <button type="button" class="bm-item" data-key="standard" title="标准" aria-label="标准">
           <div class="bm-thumb bm-thumb-standard"></div>
-          <div class="bm-label">标准</div>
-        </div>
-        <div class="bm-item" data-key="topo" title="地形">
+          <div class="bm-label">标准</div></button>
+        <button type="button" class="bm-item" data-key="topo" title="地形" aria-label="地形">
           <div class="bm-thumb bm-thumb-topo"></div>
-          <div class="bm-label">地形</div>
-        </div>
-        <div class="bm-item" data-key="satellite" title="卫星">
+          <div class="bm-label">地形</div></button>
+        <button type="button" class="bm-item" data-key="satellite" title="卫星" aria-label="卫星">
           <div class="bm-thumb bm-thumb-sat"></div>
-          <div class="bm-label">卫星</div>
-        </div>
+          <div class="bm-label">卫星</div></button>
       </div>
     </div>
   `;
@@ -106,8 +102,7 @@ if (!basemapPanel) {
   basemapPanel.querySelector('#close-basemap').onclick = () => basemapPanel.classList.add('hidden');
   basemapPanel.querySelectorAll('.bm-item').forEach(el => {
     el.addEventListener('click', () => setBasemap(el.dataset.key));
-    el.tabIndex = 0; el.setAttribute('role','button');
-    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } });
+    // Native button and shared radio keyboard handling.
   });
 }
 
@@ -346,7 +341,7 @@ function syncDateControls(){
   jumpLatestBtn.disabled = !latestDate || date === serverLatestStr;
   openCalBtn.disabled = !latestDate;
   const state=document.getElementById('date-state');
-  if(state)state.textContent=requestedDateStr?'加载中…':!loadedDateStr?'地图日期':loadedDateStr===serverLatestStr?'最新更新':'历史记录';
+  if(state){state.textContent=requestedDateStr?'加载中…':!loadedDateStr?'地图日期':loadedDateStr===serverLatestStr?'最新更新':'历史记录';state.dataset.status=requestedDateStr?'loading':loadedDateStr===serverLatestStr&&loadedDateStr?'latest':'history';}
 }
 syncDateControls();
 
@@ -1951,11 +1946,15 @@ function goToLatLng(){
   const v = geoInput?.value || '';
   const ll = parseLatLng(v);
   if (!ll){
-    showMessage('坐标格式不正确，请输入“纬度, 经度”，例如：48.25292, 37.22646');
+    geoInput?.setAttribute('aria-invalid','true');
+    const hint=document.querySelector('.geo-hint');if(hint)hint.textContent='请输入有效的纬度和经度。';
+    showMessage('坐标格式不正确','error');
     return;
   }
 
-  map.setView([ll.lat, ll.lng]); // 如果需要固定缩放：, 13
+  geoInput?.removeAttribute('aria-invalid');
+  const hint=document.querySelector('.geo-hint');if(hint)hint.textContent='输入坐标，前往指定区域';
+  map.setView([ll.lat, ll.lng]);
 
   if (!window.geoMarker){
     window.geoMarker = L.marker([ll.lat, ll.lng]).addTo(map);
@@ -1967,6 +1966,7 @@ function goToLatLng(){
 // 点击按钮或按回车触发定位
 if (geoGoBtn) geoGoBtn.onclick = goToLatLng;
 if (geoInput){
+  geoInput.addEventListener('input',()=>{geoInput.removeAttribute('aria-invalid');const hint=document.querySelector('.geo-hint');if(hint)hint.textContent='输入坐标，前往指定区域';});
   geoInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') goToLatLng();
   });
@@ -2031,6 +2031,7 @@ const fmtDelta = v => {
 function addRow(wrap, labelText, color, curVal, pct, delta){
   const row = document.createElement('div');
   row.className = 'info-row';
+  row.style.setProperty('--metric-color',color);
 
   // dot
   const dot = document.createElement('span');
@@ -2049,6 +2050,7 @@ function addRow(wrap, labelText, color, curVal, pct, delta){
   bar.className = 'info-bar';
   bar.style.background = color;
   bar.style.width = `${(Math.min(Math.max(pct, 0), 1) * 100).toFixed(2)}%`;
+  barWrap.setAttribute('aria-hidden','true');
   barWrap.appendChild(bar);
 
   // Row3 左：面积 + Δ
@@ -2174,33 +2176,32 @@ function buildCoordPopup(latlng) {
   const wrap = document.createElement('div');
   wrap.className = 'coord-card';
   wrap.innerHTML = `
-    <div class="coord-title">坐标（左键关闭）</div>
+    <div class="coord-title">地图坐标 <span>点击地图关闭</span></div>
     <div class="coord-row">
       <div class="coord-label">WGS-84</div>
       <div class="coord-value">${wgs}</div>
-      <button class="coord-copy" data-copy="${wgs}" title="复制">📋</button>
+      <button class="coord-copy" data-copy="${wgs}" title="复制" aria-label="复制坐标"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
     </div>
     <div class="coord-row">
       <div class="coord-label">MGRS</div>
       <div class="coord-value">${mgrs}</div>
-      <button class="coord-copy" data-copy="${mgrs}" title="复制">📋</button>
+      <button class="coord-copy" data-copy="${mgrs}" title="复制" aria-label="复制坐标"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
     </div>
   `;
-  // 绑定复制
   wrap.querySelectorAll('.coord-copy').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const txt = btn.getAttribute('data-copy') || '';
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(txt);
-      } else {
-        // 兜底
-        const ta = document.createElement('textarea');
-        ta.value = txt;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-      }
+    makePressable(btn);
+    btn.addEventListener('click', async () => {
+      const txt=btn.getAttribute('data-copy')||'';
+      if(!txt||txt==='—'){showMessage('没有可复制的坐标','error');return;}
+      try{
+        if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(txt);
+        else{
+          const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+          try{if(!document.execCommand('copy'))throw Error('copy failed');}finally{ta.remove();}
+        }
+        showMessage('坐标已复制','success');btn.dataset.copied='true';
+        setTimeout(()=>delete btn.dataset.copied,1000);
+      }catch{showMessage('无法复制坐标','error');}
     });
   });
   return wrap;
@@ -2513,7 +2514,7 @@ loadAvailableDates().catch(err => { console.error(err); showMessage('地图初�
     const items=[...group.querySelectorAll('button')];
     const sync=()=>{
       for(const item of items){
-        const on=item.classList.contains('selected');item.setAttribute('role','radio');item.setAttribute('aria-checked',String(on));item.tabIndex=on?0:-1;
+        const on=item.classList.contains('selected');item.setAttribute('role','radio');item.setAttribute('aria-checked',String(on));item.removeAttribute('aria-pressed');item.tabIndex=on?0:-1;
         let lens=item.querySelector('[data-glass-highlight]');
         if(on&&!lens){lens=document.createElement('span');lens.dataset.glassHighlight='';lens.setAttribute('aria-hidden','true');item.prepend(lens);}
         if(!on&&lens)lens.remove();
