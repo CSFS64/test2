@@ -99,20 +99,11 @@ if (!basemapPanel) {
   setBasemap('satellite');
 
   // 简单交互绑定
-  basemapPanel.querySelector('#close-basemap').onclick = () => basemapPanel.classList.add('hidden');
+
   basemapPanel.querySelectorAll('.bm-item').forEach(el => {
     el.addEventListener('click', () => setBasemap(el.dataset.key));
     // Native button and shared radio keyboard handling.
   });
-}
-
-// 7) 打开/关闭面板（复用你的“关闭其它面板”逻辑）
-if (toolIcon){
-  toolIcon.onclick = () => {
-    const isHidden = basemapPanel.classList.contains('hidden');
-    closeAllPanelsExtended && closeAllPanelsExtended();
-    if (isHidden) basemapPanel.classList.remove('hidden');
-  };
 }
 
 L.control.scale({
@@ -345,9 +336,6 @@ function syncDateControls(){
 }
 syncDateControls();
 
-if (openCalBtn && calendarPopup) {
-  openCalBtn.onclick = () => { const open = calendarPopup.classList.contains('hidden'); closeAllPanelsExtended(); if (open) { calendarPopup.classList.remove('hidden'); openCalendarView(); } };
-}
 // Custom calendar: UTC only, fixed 6-week layout, enabled dates come from the existing index.
 let calendarMonth = '';
 let calendarMonths = [];
@@ -407,9 +395,6 @@ calGrid.addEventListener('keydown',e=>{
 if (todayBtn) {
   todayBtn.onclick = () => { if (latestDate) updateDate(latestDate); };
 }
-if (closeCalBtn && calendarPopup) {
-  closeCalBtn.onclick = () => calendarPopup.classList.add('hidden');
-}
 if (jumpLatestBtn) jumpLatestBtn.onclick = () => { if (latestDate) updateDate(latestDate); };
 
 /* ===================== 更新面板（打开/关闭） ===================== */
@@ -429,71 +414,6 @@ const geoPanel    = document.getElementById('geo-panel');
 const closeGeoBtn = document.getElementById('close-geo-panel');
 const geoInput    = document.getElementById('geo-input');
 const geoGoBtn    = document.getElementById('geo-go');
-
-// —— 公共函数：关闭所有面板 —— //
-function closeAllPanels() {
-  if (updatePanel) updatePanel.classList.add('hidden');
-  if (infoPanel)   infoPanel.classList.add('hidden');
-  if (calendarPopup) calendarPopup.classList.add('hidden');
-  if (typeof disableRuler === 'function') disableRuler();
-}
-
-// 扩展：把 🌐 面板也纳入
-const _oldCloseAllPanels = closeAllPanels;
-function closeAllPanelsExtended(){
-  _oldCloseAllPanels();
-  if (geoPanel) geoPanel.classList.add('hidden');
-  if (drawPanel) drawPanel.classList.add('hidden');
-  if (typeof disableDraw === 'function') disableDraw();
-  removeGeoMarker();
-  const basemapPanel = document.getElementById('basemap-panel');
-  if (basemapPanel) basemapPanel.classList.add('hidden');
-}
-
-/* 🔔 更新概要 */
-if (bellButton && updatePanel) {
-  bellButton.onclick = () => {
-    const isHidden = updatePanel.classList.contains('hidden');
-    closeAllPanelsExtended();         // 先关掉别的
-    if (isHidden) { updatePanel.classList.remove('hidden'); syncSelectedToList(); }
-  };
-  if (closeUpdatePanel) {
-    closeUpdatePanel.onclick = () => updatePanel.classList.add('hidden');
-  }
-}
-
-/* ℹ️ 信息面板 */
-if (infoIcon && infoPanel) {
-  infoIcon.onclick = () => {
-    const isHidden = infoPanel.classList.contains('hidden');
-    closeAllPanelsExtended();         // 先关掉别的
-    if (isHidden) {
-      infoPanel.classList.remove('hidden');
-      if (loadedDateStr) renderInfoPanel(loadedDateStr);
-    }
-  };
-  if (closeInfoBtn) {
-    closeInfoBtn.onclick = () => infoPanel.classList.add('hidden');
-  }
-}
-
-/* 🌐 经纬度搜索面板开关 */
-if (globeIcon && geoPanel){
-  globeIcon.onclick = () => {
-    const isHidden = geoPanel.classList.contains('hidden');
-    closeAllPanelsExtended();         // 先关掉别的
-    if (isHidden){
-      geoPanel.classList.remove('hidden');
-      setTimeout(() => geoInput?.focus(), 0);
-    }
-  };
-}
-if (closeGeoBtn){
-  closeGeoBtn.onclick = () => {
-    geoPanel.classList.add('hidden');
-    removeGeoMarker();     // ← 关闭面板时顺便移除 pin
-  };
-}
 
 // ===== Trench 分片懒加载 + 仅视窗渲染 =====
 // 依赖：Leaflet、turf（全局可用）
@@ -1003,20 +923,6 @@ function onMapClickAddPoint(e){
   addRulerPoint(e.latlng);
 }
 
-// 图标开关
-if (rulerIcon){
-  rulerIcon.onclick = () => {
-    const wantOpen = !rulerPanel || rulerPanel.classList.contains('hidden');
-    closeAllPanelsExtended();
-    if (wantOpen) enableRuler();
-  };
-}
-
-// 关闭按钮：关闭即清空（无 Clear/Finish 按钮）
-if (closeRulerBtn){
-  closeRulerBtn.onclick = () => disableRuler();
-}
-
 /* ===================== ✏️ 绘图工具 ===================== */
 /* 绑定元素 */
 const drawIcon        = document.getElementById('btn-draw'); // ✏️
@@ -1176,26 +1082,6 @@ function onUpRight(e){
   tempLayer = null;
   startLL = null;
 }
-
-// —— 面板开关 —— //
-if (drawIcon){
-  drawIcon.onclick = () => {
-    const wantOpen = !drawPanel || drawPanel.classList.contains('hidden');
-    // 统一关闭别的面板（含 ruler/geo/info/update），也会把 draw 关掉
-    closeAllPanelsExtended();
-    if (wantOpen) {
-      // 重新开启绘图并显示面板
-      enableDraw();
-      drawPanel && drawPanel.classList.remove('hidden');
-    } else {
-      // 如果本来就是开的，这里相当于“点击关闭”
-      disableDraw();
-      drawPanel && drawPanel.classList.add('hidden');
-    }
-  };
-}
-
-if (closeDrawBtn) closeDrawBtn.onclick = () => { drawPanel.classList.add('hidden'); disableDraw(); };
 
 // —— 初始化调色板 —— //
 if (drawColorsWrap) {
@@ -1970,7 +1856,10 @@ function goToLatLng(){
 // 点击按钮或按回车触发定位
 if (geoGoBtn) geoGoBtn.onclick = goToLatLng;
 if (geoInput){
-  geoInput.addEventListener('input',()=>{geoInput.removeAttribute('aria-invalid');const hint=document.querySelector('.geo-hint');if(hint)hint.textContent='输入坐标，前往指定区域';});
+  const resetGeoValidation=()=>{geoInput.removeAttribute('aria-invalid');const hint=document.querySelector('.geo-hint');if(hint)hint.textContent='输入坐标，前往指定区域';};
+  geoInput.addEventListener('input',resetGeoValidation);
+  geoInput.addEventListener('change',resetGeoValidation);
+  geoInput.addEventListener('focus',()=>{if(!geoInput.value.trim())resetGeoValidation();});
   geoInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') goToLatLng();
   });
@@ -2456,18 +2345,6 @@ function applyUnderline(){ document.execCommand('underline'); }
 // Initialize after all declarations and handlers.
 loadAvailableDates().catch(err => { console.error(err); showMessage('地图初始化失败','error'); });
 
-// Keep native dock state synchronized with the actual visible panel.
-(() => {
-  const pairs = [['btn-geo','geo-panel'],['btn-updates','update-panel'],['btn-info','info-panel'],['btn-basemap','basemap-panel'],['btn-ruler','ruler-panel'],['btn-draw','draw-panel'],['open-calendar','calendar-popup']];
-  for (const [buttonId, panelId] of pairs) {
-    const button=document.getElementById(buttonId),panel=document.getElementById(panelId);
-    if(!button||!panel)continue;
-    button.setAttribute('aria-controls',panelId);
-    const sync=()=>{const open=!panel.classList.contains('hidden');button.setAttribute('aria-expanded',String(open));panel.inert=!open;};
-    new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['class']});sync();
-  }
-})();
-
 // Shared disclosure, focus restoration, and tooltip behavior; map tools retain their existing handlers.
 (() => {
   const pairs=[['btn-geo','geo-panel'],['btn-updates','update-panel'],['btn-info','info-panel'],['btn-basemap','basemap-panel'],['btn-ruler','ruler-panel'],['btn-draw','draw-panel'],['open-calendar','calendar-popup']];
@@ -2483,7 +2360,7 @@ loadAvailableDates().catch(err => { console.error(err); showMessage('地图初�
   document.addEventListener('keydown',e=>{
     if(e.key!=='Escape'||e.defaultPrevented||noteEditing)return;
     const open=pairs.find(([,id])=>!document.getElementById(id)?.classList.contains('hidden'));
-    if(open){e.preventDefault();closeAllPanelsExtended();document.getElementById(open[0])?.focus({preventScroll:true});}
+    if(open||panelMotion.pending()){e.preventDefault();panelMotion.dismiss(true);}
   });
   document.querySelectorAll('button,.bm-item').forEach(makePressable);
   const tip=document.getElementById('ui-tooltip');
@@ -2651,3 +2528,103 @@ vv?.addEventListener('resize',updateMobileViewport,{passive:true});
 vv?.addEventListener('scroll',updateMobileViewport,{passive:true});
 window.addEventListener('resize',updateMobileViewport,{passive:true});
 updateMobileViewport();
+
+// All seven panels share a serial, last-intent-wins motion controller.
+// The map stays interactive; only the transitioning surface is inert.
+const panelMotion=(()=>{
+  const specs=[
+    ['btn-geo','geo-panel',()=>{},()=>removeGeoMarker()],
+    ['btn-updates','update-panel',()=>syncSelectedToList(),()=>{}],
+    ['btn-info','info-panel',()=>{if(loadedDateStr)renderInfoPanel(loadedDateStr)},()=>{}],
+    ['btn-basemap','basemap-panel',()=>{},()=>{}],
+    ['btn-ruler','ruler-panel',()=>enableRuler(),()=>disableRuler()],
+    ['btn-draw','draw-panel',()=>enableDraw(),()=>disableDraw()],
+    ['open-calendar','calendar-popup',()=>openCalendarView(),()=>{}]
+  ].map(([buttonId,panelId,onOpen,onClose])=>({button:document.getElementById(buttonId),panel:document.getElementById(panelId),onOpen,onClose})).filter(s=>s.button&&s.panel);
+  let current=null,wanted=null,running=false;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const setState=(s,phase)=>{
+    s.panel.dataset.motion=phase;
+    s.panel.inert=phase!=='open';
+    s.button.setAttribute('aria-expanded',String(phase==='opening'||phase==='open'));
+  };
+  for(const s of specs){
+    s.panel.classList.add('hidden');setState(s,'closed');
+    s.button.setAttribute('aria-controls',s.panel.id);
+    s.button.onclick=()=>request(wanted===s?null:s);
+    const close=s.panel.querySelector('.close-btn');
+    if(close)close.onclick=()=>{if(current===s||wanted===s)request(null);};
+  }
+  function request(next){
+    wanted=next;
+    if(!running)void drain();
+  }
+  function dismiss(focus){
+    const prior=current||wanted;
+    if(focus)prior?.button.focus({preventScroll:true});
+    request(null);
+  }
+  async function bubble(s,opening){
+    const p=s.panel;
+    if(reduced.matches||typeof p.animate!=='function')return;
+    const r=p.getBoundingClientRect(),b=s.button.getBoundingClientRect();
+    if(!r.width||!r.height)return;
+    const x=b.left+b.width/2-r.left-r.width/2;
+    const y=b.top+b.height/2-r.top-r.height/2;
+    const sx=Math.max(.12,Math.min(.34,b.width/r.width));
+    const sy=Math.max(.12,Math.min(.34,b.height/r.height));
+    const tr=f=>(x*f)+'px '+(y*f)+'px';
+    const tiny={translate:tr(1),scale:sx+' '+sy,opacity:0,borderRadius:'50%'};
+    const full={translate:'0px 0px',scale:'1 1',opacity:1,borderRadius:getComputedStyle(p).borderRadius};
+    const openingFrames=[
+      {...tiny,offset:0,easing:'cubic-bezier(.16,.82,.28,1)'},
+      {translate:tr(.19),scale:'.83 .87',opacity:.94,borderRadius:'34px',offset:.42,easing:'cubic-bezier(.2,.72,.26,1)'},
+      {translate:tr(-.012),scale:'1.025 1.035',opacity:1,offset:.72,easing:'ease-out'},
+      {translate:'0px 0px',scale:'.998 1.002',opacity:1,offset:.9,easing:'ease-out'},
+      {...full,offset:1}
+    ];
+    const closingFrames=[
+      {...full,offset:0,easing:'cubic-bezier(.4,0,.65,1)'},
+      {translate:tr(.12),scale:'.95 .93',opacity:.95,offset:.36,easing:'cubic-bezier(.35,.05,.75,.4)'},
+      {...tiny,offset:1}
+    ];
+    const animation=p.animate(opening?openingFrames:closingFrames,{duration:opening?420:245,fill:'both'});
+    try{await animation.finished}catch{}finally{animation.cancel()}
+  }
+  async function drain(){
+    running=true;
+    try{
+      while(current!==wanted){
+        if(current){
+          const old=current;
+          setState(old,'closing');
+          // Disable map editing before the exit animation, keep panel metrics until it is hidden.
+          if(old.panel===rulerPanel)map.off('click',onMapClickAddPoint);
+          if(old.panel===drawPanel)disableDraw();
+          await bubble(old,false);
+          old.onClose();
+          old.panel.classList.add('hidden');setState(old,'closed');
+          current=null;
+          continue;
+        }
+        if(!wanted)break;
+        const next=wanted;current=next;
+        next.panel.classList.remove('hidden');setState(next,'opening');
+        next.onOpen();
+        await bubble(next,true);
+        setState(next,'open');
+        next.panel.dispatchEvent(new Event('glass-measure'));
+        if(next.panel===updatePanel)syncSelectedToList();
+        if(next.panel===geoPanel&&wanted===next&&!touchLayout.matches&&document.activeElement===next.button)geoInput?.focus({preventScroll:true});
+      }
+    }catch(error){
+      console.error('Panel motion:',error);
+      if(current){current.onClose();current.panel.classList.add('hidden');setState(current,'closed');}
+      current=wanted=null;
+    }finally{
+      running=false;
+      if(current!==wanted)void drain();
+    }
+  }
+  return {dismiss,pending:()=>running||!!wanted};
+})();
