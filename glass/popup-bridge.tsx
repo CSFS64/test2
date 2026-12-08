@@ -42,6 +42,7 @@ export function installPopupBridge(){
     if(opening){
       cleanup();
       delete panel.dataset.popupFailure;
+      delete panel.dataset.popupExit;
       if(reduced.matches||!getGlassEngine()){panel.dataset.popupMode='fallback';panel.dataset.popupFailure=reduced.matches?'reduced motion':'WebGL unavailable';return false}
       active={button,panel};panel.dataset.popupNative='';panel.dataset.glassPopup='';panel.dataset.glassSkip='';
       panel.dataset.popupMode='grow';
@@ -56,6 +57,7 @@ export function installPopupBridge(){
     if(!active||active.panel!==panel)return false;
     delete panel.dataset.popupSettled;panel.removeAttribute('data-open');panel.setAttribute('data-ending-style','');
     const ok=await wait(panel,'closed');
+    panel.dataset.popupExit=ok?'grow-settled':'fallback';
     if(!ok){cleanup();panel.dataset.popupMode='fallback'}
     return ok;
   };

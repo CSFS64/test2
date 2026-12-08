@@ -2552,6 +2552,7 @@ const panelMotion=(()=>{
     s.panel.dataset.motion=phase;
     s.panel.inert=phase!=='open';
     s.button.setAttribute('aria-expanded',String(phase==='opening'||phase==='open'));
+    window.dispatchEvent(new CustomEvent('kalyna-panel-phase',{detail:{id:s.panel.id,phase}}));
   };
   for(const s of specs){
     s.panel.classList.add('hidden');setState(s,'closed');

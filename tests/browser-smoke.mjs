@@ -64,17 +64,27 @@ try{
     const ids=['geo-panel','update-panel','info-panel','basemap-panel','ruler-panel','draw-panel','calendar-popup'];
     window.motionTrace=[];
     const sample=()=>window.motionTrace.push(ids.filter(id=>getComputedStyle(document.getElementById(id)).display!=='none'));
+    window.panelPhases=[];
+    window.addEventListener('kalyna-panel-phase',e=>{
+      sample();
+      window.panelPhases.push({...e.detail,visible:window.motionTrace.at(-1)});
+    });
     window.motionObserver=new MutationObserver(sample);
     for(const id of ids)window.motionObserver.observe(document.getElementById(id),{attributes:true,attributeFilter:['class','data-motion']});
     sample();
   });
   await page.locator('#btn-geo').click();
   await page.waitForFunction(()=>document.getElementById('geo-panel').dataset.motion==='open');
-  await page.evaluate(()=>document.getElementById('btn-updates').click());
-  await page.waitForFunction(()=>document.getElementById('geo-panel').dataset.motion==='closing');
-  assert.equal(await page.locator('#update-panel').isVisible(),false);
-  assert.equal(await page.locator('#geo-panel').isVisible(),true);
+  // Read phase and both rendered boxes in one browser task, immediately after requesting a switch.
+  // Separate Playwright round trips can straddle a real spring's completion.
+  const initialSwitch=await page.evaluate(()=>{
+    const old=document.getElementById('geo-panel'),next=document.getElementById('update-panel');
+    document.getElementById('btn-updates').click();
+    return {oldPhase:old.dataset.motion,oldVisible:getComputedStyle(old).display!=='none',nextVisible:getComputedStyle(next).display!=='none'};
+  });
+  assert.deepEqual(initialSwitch,{oldPhase:'closing',oldVisible:true,nextVisible:false});
   await page.waitForFunction(()=>document.getElementById('update-panel').dataset.motion==='open');
+  assert.equal(await page.locator('#geo-panel').getAttribute('data-popup-exit'),'grow-settled','the old native spring must actually finish before switching');
   assert.equal(await page.locator('#geo-panel').isVisible(),false);
   assert.equal(await page.locator('#update-panel').getAttribute('data-popup-mode'),'grow');
   // While one panel is closing, the last requested destination wins.
@@ -86,7 +96,12 @@ try{
   await page.waitForFunction(()=>document.getElementById('basemap-panel').dataset.motion==='open');
   assert.equal(await page.locator('#geo-panel').isVisible(),false);
   assert.equal(await page.locator('#info-panel').isVisible(),false);
-  assert.ok(await page.evaluate(()=>{window.motionObserver.disconnect();return window.motionTrace.every(v=>v.length<=1)}));
+  const trace=await page.evaluate(()=>{window.motionObserver.disconnect();return {samples:window.motionTrace,phases:window.panelPhases}});
+  assert.ok(trace.samples.every(v=>v.length<=1),'panels must never overlap: '+JSON.stringify(trace.samples));
+  const oldClosed=trace.phases.findIndex(e=>e.id==='geo-panel'&&e.phase==='closed');
+  const nextOpening=trace.phases.findIndex(e=>e.id==='update-panel'&&e.phase==='opening');
+  assert.ok(oldClosed>=0&&nextOpening>oldClosed,'serial close/open order: '+JSON.stringify(trace.phases));
+  console.log('Native grow and serial switching verified');
   await page.locator('#btn-basemap').click();
   await page.waitForFunction(()=>document.getElementById('basemap-panel').dataset.motion==='closed');
   await page.locator('#btn-updates').click();
