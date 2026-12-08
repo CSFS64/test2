@@ -9,6 +9,12 @@ export function shiftDay(s,offset){
   const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10);
 }
 export function utcDate(now=new Date()){return now.toISOString().slice(0,10);}
+const kyivCalendar=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'});
+// UTC midnight strings are report date labels; the publisher switches the label at Kyiv midnight.
+export function reportDate(now=new Date()){
+  const p=Object.fromEntries(kyivCalendar.formatToParts(now).map(({type,value})=>[type,value]));
+  return p.year+'-'+p.month+'-'+p.day;
+}
 export function beijingClock(now=new Date()){return new Date(+now+8*3600000).toISOString().slice(0,19).replace('T',' ');}
 export function availableMonths(records,today){
   const months=new Set(records.filter(r=>validDate(r.date)&&r.date<=today).map(r=>r.date.slice(0,7)));

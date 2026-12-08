@@ -1,5 +1,5 @@
 // SBS published statistical archive. No private endpoints or live combat feed.
-import {utcDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,exportCsv} from './archive-utils.js?v=6';
+import {reportDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,exportCsv} from './archive-utils.js?v=9';
 (() => {
   const panel=document.getElementById('info-panel'),territory=document.getElementById('info-content'),sbs=document.getElementById('sbs-content'),report=document.getElementById('sbs-report'),scope=document.getElementById('sbs-scope');
   if(!panel||!territory||!sbs||!report||!scope)return;
@@ -31,9 +31,9 @@ import {utcDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,ex
   const create=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
   const fmt=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('zh-CN'):'—';
   const link=(label,url)=>{const a=create('a','sbs-report-link',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
-  let chosen='all',archive=null,request=null,active=false,loadedAt=0,cacheMode='local',period='latest',customFrom=utcDate(),customTo=utcDate();
+  let chosen='all',archive=null,request=null,active=false,loadedAt=0,cacheMode='local',period='latest',customFrom=reportDate(),customTo=reportDate();
   const dateToggle=document.getElementById('sbs-period-toggle'),unitToggle=document.getElementById('sbs-unit-toggle'),dateMenu=document.getElementById('sbs-period-menu'),dateOptions=document.getElementById('sbs-period-options'),periodLabel=document.getElementById('sbs-period-label'),periodCaption=document.getElementById('sbs-period-caption'),unitLabel=document.getElementById('sbs-selected-unit'),unitIcon=document.getElementById('sbs-selected-icon');
-  let openPicker=null,menuKey='',reportDay=utcDate();
+  let openPicker=null,menuKey='',reportDay=reportDate();
   const unitOptions=document.getElementById('sbs-unit-options');
   const pickers={date:[dateToggle,dateMenu],unit:[unitToggle,scope]};
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -86,8 +86,8 @@ import {utcDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,ex
       periodLabel.textContent=beijingClock();
       return;
     }
-    if(period==='today')periodLabel.textContent='今日 · '+utcDate();
-    else if(period==='yesterday')periodLabel.textContent='前一日 · '+rangeFor(period,utcDate()).from;
+    if(period==='today')periodLabel.textContent='今日 · '+reportDate();
+    else if(period==='yesterday')periodLabel.textContent='前一日 · '+rangeFor(period,reportDate()).from;
     else if(period==='last30')periodLabel.textContent='过去30天';
     else if(period==='custom')periodLabel.textContent=customFrom+' 至 '+customTo;
     else if(period.startsWith('month:'))periodLabel.textContent=monthsLabel(period.slice(6));
@@ -99,7 +99,7 @@ import {utcDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,ex
     unitIcon.style.backgroundPosition=unit[2]===null?'':(-(unit[2]%4)*32)+'px '+(-Math.floor(unit[2]/4)*32)+'px';
     // The decorative clock is the current Beijing time, never the source update timestamp.
     const latest=records[0]?.date;
-    periodCaption.textContent=period==='latest'?(latest&&latest!==today?'北京时间 · 报告 '+latest:'北京时间'):'官方统计日期（UTC）';
+    periodCaption.textContent=period==='latest'?(latest&&latest!==today?'北京时间 · 报告 '+latest:'北京时间'):'官方统计日期（基辅时间）';
     updateClock();
     const months=availableMonths(archive?.records||[],today);
     const opts=[['latest','最新档案'],['yesterday','前一日'],['today','今天'],['last30','过去30天'],['custom','自定义时间段'],...months.map(m=>['month:'+m,monthsLabel(m)])];
@@ -132,7 +132,7 @@ import {utcDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,ex
     updateDateLabel([]);
     const unit=units.find(u=>u[0]===chosen);
     const records=(archive?.records||[]).filter(r=>r.scope===chosen).sort((a,b)=>b.date.localeCompare(a.date));
-    const today=utcDate();
+    const today=reportDate();
     reportDay=today;updateSelectors(records,today);
     if(period==='custom'){
       const dates=create('div','sbs-custom-dates');
@@ -207,7 +207,7 @@ import {utcDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,ex
   // Recheck the cached JSON while the statistics panel is visible, not the source API.
   const visible=()=>active&&panel.dataset.motion==='open'&&document.visibilityState==='visible';
   setInterval(()=>{if(visible())void load()},60000);
-  setInterval(()=>{if(!visible())return;if(reportDay!==utcDate())render();else updateClock();},1000);
+  setInterval(()=>{if(!visible())return;if(reportDay!==reportDate())render();else updateClock();},1000);
   document.addEventListener('visibilitychange',()=>{if(visible())void load()});
   const tabs=[...panel.querySelectorAll('[data-stats-view]')];
   for(const tab of tabs)tab.addEventListener('click',()=>{
