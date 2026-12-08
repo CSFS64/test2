@@ -1065,7 +1065,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       }
       if (grows) {
         const now = performance.now()
-        if (lastGrowFrame && Math.abs(open.x - goal) > 0.0005) dt = Math.max(dt, Math.min((now - lastGrowFrame) / 1000, 0.25))
+        if (lastGrowFrame) dt = Math.max(dt, Math.min((now - lastGrowFrame) / 1000, 0.25))
         lastGrowFrame = now
         pushed = !!goal
         // The surface has no box yet (it is still being placed): the glass waits for it.

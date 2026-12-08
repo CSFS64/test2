@@ -153,6 +153,30 @@ try{
   await page.keyboard.press('Escape');
   await page.locator('#btn-info').click();
   await page.locator('.info-row').first().waitFor({state:'visible',timeout:30000});
+  await page.locator('[data-stats-view=sbs]').click();
+  await page.locator('.sbs-period').waitFor({state:'visible'});
+  assert.equal(await page.locator('#sbs-scope .sbs-unit').count(),13);
+  assert.equal(await page.locator('.sbs-table tbody tr').count(),28);
+  assert.match(await page.locator('.sbs-meta').innerText(),/来源快照/);
+  assert.match(await page.locator('.sbs-meta').innerText(),/来源最后更新：未提供/);
+  await page.locator('.sbs-period').selectOption('today');
+  assert.match(await page.locator('.sbs-empty').innerText(),/不代表数值为零/);
+  await page.locator('.sbs-period').selectOption('custom');
+  await page.locator('[aria-label="开始日期"]').fill('2026-11-28');
+  await page.locator('[aria-label="结束日期"]').fill('2026-11-30');
+  await page.locator('.sbs-table').waitFor({state:'visible'});
+  assert.match(await page.locator('.sbs-meta').innerText(),/1 \/ 3 天/);
+  const csv=page.waitForEvent('download');
+  await page.getByRole('button',{name:'导出 CSV',exact:true}).click();
+  assert.match((await csv).suggestedFilename(),/\.csv$/);
+  await page.locator('.sbs-period').selectOption('latest');
+  await page.locator('[data-unit=rarog]').click();
+  assert.match(await page.locator('.sbs-empty').innerText(),/尚无已核验/);
+  assert.equal(await page.locator('.sbs-empty a').getAttribute('href'),'https://sbs-group.army/en/subdivision/rarog/');
+  await page.locator('[data-unit=all]').click();
+  await page.locator('.sbs-period').waitFor({state:'visible'});
+  await page.locator('[data-stats-view=territory]').click();
+  assert.ok(await page.locator('.info-row').first().isVisible());
   await page.waitForFunction(()=>document.getElementById('info-panel').dataset.motion==='open');
   const empty=await page.evaluate(()=>{
     for(let y=120;y<innerHeight-100;y+=30)for(let x=innerWidth-70;x>innerWidth/2;x-=30){

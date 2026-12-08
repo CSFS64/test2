@@ -803,3 +803,42 @@ button[aria-busy=true]{opacity:.55;cursor:progress}
  #geo-panel[data-keyboard-motion=moving] .popup-live-content{overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){#sidebar,.control-panel,.logo-bar{transition:none!important}}
+
+/* V9.5: source-labelled public statistical archive in the existing glass panel. */
+.stats-switch{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:4px;flex-shrink:0;min-width:0;border-radius:999px;background:#263d3010}
+.stats-switch button{position:relative;min-width:0;border:0;background:transparent;border-radius:999px;height:36px;font-weight:650}
+.stats-switch button.selected{color:var(--select-ink)}
+#sbs-content{flex:1 1 auto;min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding:1px 3px 4px;scrollbar-width:thin}
+#sbs-report{display:flex;flex-direction:column;gap:9px;flex-shrink:0;min-width:0}
+.sbs-caption,.sbs-disclaimer,.sbs-meta{color:var(--muted);font-size:11px;line-height:1.5;margin:0}
+.sbs-meta{display:flex;flex-direction:column;gap:2px;font-variant-numeric:tabular-nums}
+.sbs-status{font-weight:600}
+.sbs-units{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;flex-shrink:0}
+.sbs-unit{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-width:0;padding:7px 3px;border:1px solid transparent;border-radius:12px;background:#ffffff32;color:var(--muted);font-size:10px;line-height:1.2;cursor:pointer;overflow-wrap:anywhere}
+.sbs-unit[aria-pressed=true]{background:var(--glass-card);border-color:#ffffffbe;box-shadow:var(--glass-edge);color:var(--select-ink);font-weight:650}
+.sbs-unit-icon,.sbs-all-mark{display:block;width:32px;height:32px;flex-shrink:0}
+.sbs-unit-icon{background-image:url('assets/sbs/unit-icons.png');background-repeat:no-repeat;background-size:128px 96px;filter:brightness(.28)}
+.sbs-all-mark{display:grid;place-items:center;border-radius:10px;font-size:11px;background:#263d3018;font-weight:750}
+.sbs-unit-name{max-width:100%;text-align:center}
+.sbs-period{width:100%;min-height:40px;border:1px solid #ffffffb0;border-radius:12px;background:var(--glass-card);padding:8px;color:var(--ink)}
+.sbs-metrics{display:grid;gap:1px;background:#21382d1b;border:1px solid #fff9;border-radius:15px;overflow:hidden}
+.sbs-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sbs-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sbs-metric{padding:10px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#f5faf5bb}
+.sbs-metric strong{font-size:22px;line-height:1.15;font-variant-numeric:tabular-nums;font-weight:650}
+.sbs-metric span{font-size:11px;color:var(--muted);text-align:center}
+.sbs-three .sbs-metric strong{font-size:19px}
+.sbs-table{border-collapse:collapse;width:100%;table-layout:fixed;font-variant-numeric:tabular-nums}
+.sbs-table th,.sbs-table td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:12px;text-align:right;font-weight:500}
+.sbs-table th:first-child{width:64%;text-align:left;color:var(--muted);overflow-wrap:anywhere}
+.sbs-table thead th{font-size:10px;color:var(--muted);font-weight:650}
+.sbs-table td{width:18%}
+.sbs-source-card,.sbs-empty{display:flex;gap:10px;padding:12px;border-radius:16px;background:var(--glass-card);border:1px solid #ffffffa6;flex-shrink:0}
+.sbs-source-card{align-items:center;justify-content:space-between}
+.sbs-source-card strong,.sbs-source-card small{display:block}
+.sbs-source-card small{font-size:10px;color:var(--muted)}
+.sbs-source-card a,.sbs-report-link{font-size:12px;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.sbs-empty{flex-direction:column}.sbs-empty p{margin:0;color:var(--muted);font-size:12px}
+@media(max-width:700px){.sbs-units{grid-template-columns:repeat(3,minmax(0,1fr))}.sbs-unit{min-height:58px}.sbs-table th,.sbs-table td{font-size:11px}.sbs-table thead th{font-size:10px}.sbs-metric strong{font-size:20px}}
+
+.sbs-custom-dates,.sbs-export{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;flex-shrink:0}.sbs-custom-dates label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);min-width:0}.sbs-custom-dates input,.sbs-export button{min-width:0;width:100%;min-height:38px;padding:6px;border:1px solid #ffffffa6;border-radius:10px;background:var(--glass-card);font-size:12px;color:var(--ink)}.sbs-export button{font-weight:600}

@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync as read} from 'node:fs';
+test('SBS snapshots are dated, sourced and explicitly historical',()=>{
+  const a=JSON.parse(read('assets/sbs/archive.json','utf8'));
+  assert.equal(a.schema,1);assert.match(a.source,/^https:\/\/sbs-group\.army\//);
+  for(const r of a.records){
+    assert.match(r.date,/^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(r.status,'snapshot');assert.equal(r.sourceUpdatedAt,null);
+    assert.ok(r.summary.destroyed<=r.summary.hit);
+    assert.equal(r.summary.personnel,r.summary.killed+r.summary.wounded);
+    for(const [id,hit,destroyed] of r.rows){assert.equal(typeof id,'string');if(hit!==null){assert.ok(Number.isSafeInteger(hit)&&hit>=0);assert.ok(Number.isSafeInteger(destroyed)&&destroyed>=0&&destroyed<=hit)}else assert.equal(destroyed,null)}
+  }
+  const png=read('assets/sbs/unit-icons.png');
+  assert.equal(png.readUInt32BE(16),128);assert.equal(png.readUInt32BE(20),96);
+});
+
+import {utcDate,shiftDay,rangeFor,selectRecords,aggregate,exportCsv} from '../assets/sbs/archive-utils.js';
+test('date range uses UTC calendar and includes both endpoints',()=>{
+  assert.equal(utcDate(new Date('2026-12-08T22:01:00Z')),'2026-12-08');
+  assert.equal(shiftDay('2026-03-01',-1),'2026-02-28');
+  assert.deepEqual(rangeFor('last30','2026-12-08'),{from:'2026-11-09',to:'2026-12-08'});
+  assert.equal(selectRecords([],'all','2026-02-30','2026-03-01').valid,false);
+});
+test('same-day revisions do not double-count; missing dates and unknown values stay missing',()=>{
+  const make=(date,hit,status='snapshot',rev='2026-12-08')=>({scope:'all',date,status,importedDate:rev,summary:{hit,destroyed:0,personnel:0,killed:0,wounded:0},rows:[['personnel',0,0],['unknown',null,null]]});
+  const sel=selectRecords([make('2026-11-28',3),make('2026-11-28',5,'final'),make('2026-11-30',2)],'all','2026-11-28','2026-11-30');
+  assert.equal(sel.days,3);assert.equal(sel.records.length,2);
+  const a=aggregate(sel.records);assert.equal(a.summary.hit,7);assert.deepEqual(a.rows.find(r=>r[0]==='unknown'),['unknown',null,null]);
+  const csv=exportCsv(sel.records,{},'https://example.com');assert.ok(csv.startsWith('\ufeff'));assert.ok(csv.includes('"2026-11-28","all","final"'));
+});
+
+import {normalizeReport,mergeRecords} from '../scripts/sync-sbs.mjs';
+test('validate public aggregate date, totals and revision deduplication',()=>{
+ const now=new Date('2026-12-08T12:00:00Z'),rows=Array.from({length:43},(_,i)=>({targetClassId:i+1,hit:i===14?3:0,destroyed:i===14?1:0}));
+ const r={success:true,data:{subdivision:{division_id:'0'},period:{periodType:'daily'},startDate:'2026-12-08T00:00:00.000Z',endDate:'2026-12-08T23:59:59.999Z',lastUpdated:'2026-12-08T11:55:00Z',updatedAt:'2026-12-08T11:56:00Z',totalTargetsHit:3,totalTargetsDestroyed:1,totalPersonnelCasualties:3,personnel:{killed:1,wounded:2},flights:{strike:5,recon:4},targetsByType:rows}};
+ const record=normalizeReport(r,'daily',now);assert.equal(record.date,'2026-12-08');assert.equal(record.rows.length,43);assert.equal(mergeRecords({records:[record]},[record]).length,1);
+ assert.throws(()=>normalizeReport(r,'prev_day',now),/period/);
+ assert.throws(()=>normalizeReport(r,'daily',new Date('2026-12-09T12:00:00Z')),/date/);
+ r.data.totalTargetsHit=4;assert.throws(()=>normalizeReport(r,'daily',now),/mismatch/);
+});
