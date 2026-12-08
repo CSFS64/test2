@@ -1044,7 +1044,7 @@ let freehand   = null;         // pen 模式的折线
 
 // —— note 模式下的左键点击：第一次点击放置文本框；若已在编辑，则单纯退出编辑 —— //
 function onMapClickNoteMode(e){
-  if (!drawActive || drawMode !== 'note') return;
+  if (!drawActive || drawMode !== 'note' || (touchLayout.matches && !touchDrawEnabled)) return;
 
   // 若当前已有一个批注处于编辑状态，则这次点击仅用于“结束编辑”，不新建
   if (noteEditing) {
@@ -1239,6 +1239,7 @@ document.querySelectorAll('#draw-panel .draw-tool').forEach(btn => {
     drawMode = m;
     document.getElementById('draw-tool-name').textContent=btn.getAttribute('aria-label')?.split('（')[0]||m;
     exitNoteEdit();
+    if(touchLayout.matches && touchDrawEnabled)syncTouchMapGestures();
     // 视觉选中
     document.querySelectorAll('#draw-panel .draw-tool').forEach(b => { b.classList.toggle('selected',b===btn); b.setAttribute('aria-pressed',String(b===btn)); });
     // 切换工具时清除正在绘制的临时层
@@ -1280,6 +1281,7 @@ function uninstallDrawCursor() {
 function enableDraw(){
   if (drawActive) return;
   drawActive = true;
+  if(touchLayout.matches)setTouchDraw(false);
   map.getContainer().style.cursor = 'crosshair';
   installDrawCursor();
   // 右键绘制（线/箭头/矩形/圆/手绘）
@@ -1295,6 +1297,7 @@ function enableDraw(){
 function disableDraw(){
   if (!drawActive) return;
   drawActive = false;
+  setTouchDraw(false);
   drawing = false;
   map.dragging.enable();
   uninstallDrawCursor();
@@ -1309,7 +1312,7 @@ function disableDraw(){
 }
 
 function onEraseIfNeeded(e){
-  if (drawActive && drawMode === 'erase'){
+  if (drawActive && drawMode === 'erase' && (!touchLayout.matches || touchDrawEnabled)){
     eraseAt(e.latlng);
   }
 }
@@ -1954,6 +1957,7 @@ function goToLatLng(){
 
   geoInput?.removeAttribute('aria-invalid');
   const hint=document.querySelector('.geo-hint');if(hint)hint.textContent='输入坐标，前往指定区域';
+  if(touchLayout.matches)geoInput?.blur();
   map.setView([ll.lat, ll.lng]);
 
   if (!window.geoMarker){
@@ -2545,3 +2549,80 @@ loadAvailableDates().catch(err => { console.error(err); showMessage('地图初�
   const dock=document.getElementById('sidebar');
   if(dock){const body=document.createElement('div');body.className='dock-scroll';while(dock.firstChild)body.appendChild(dock.firstChild);dock.appendChild(body);}
 })();
+
+// Mobile controls: a deliberate pan/draw switch, so a swipe never accidentally creates a shape.
+const touchLayout=matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)');
+const mapHost=map.getContainer();
+const touchPanBtn=document.getElementById('touch-pan'),touchDrawBtn=document.getElementById('touch-draw');
+let touchDrawEnabled=false,touchPointer=null,gestureState=null;
+const strokeMode=()=>['pen','line','arrow','rect','circle'].includes(drawMode);
+function restoreTouchMapGestures(){
+  if(!gestureState)return;
+  if(gestureState.drag)map.dragging.enable();else map.dragging.disable();
+  if(gestureState.zoom)map.touchZoom.enable();else map.touchZoom.disable();
+  gestureState=null;mapHost.classList.remove('touch-ink');
+}
+function syncTouchMapGestures(){
+  if(drawActive&&touchDrawEnabled&&strokeMode()){
+    if(!gestureState)gestureState={drag:map.dragging.enabled(),zoom:map.touchZoom.enabled()};
+    map.dragging.disable();map.touchZoom.disable();mapHost.classList.add('touch-ink');
+  }else restoreTouchMapGestures();
+}
+function cancelTouchStroke(){
+  if(touchPointer===null)return;
+  const id=touchPointer;touchPointer=null;drawing=false;discardTemp();
+  try{if(mapHost.hasPointerCapture(id))mapHost.releasePointerCapture(id)}catch{}
+}
+function setTouchDraw(on){
+  if(!on)cancelTouchStroke();
+  touchDrawEnabled=!!on&&drawActive&&touchLayout.matches;
+  touchPanBtn?.setAttribute('aria-pressed',String(!touchDrawEnabled));
+  touchDrawBtn?.setAttribute('aria-pressed',String(touchDrawEnabled));
+  const hint=document.getElementById('touch-mode-hint');
+  if(hint)hint.textContent=touchDrawEnabled?'单指在地图上绘制；移动地图时切回移动模式。':'拖动或双指缩放地图，切换后开始绘图。';
+  syncTouchMapGestures();
+}
+touchPanBtn?.addEventListener('click',()=>setTouchDraw(false));
+touchDrawBtn?.addEventListener('click',()=>setTouchDraw(true));
+touchLayout.addEventListener('change',()=>{if(!touchLayout.matches)setTouchDraw(false);});
+function pointerLL(e){return map.mouseEventToLatLng(e);}
+mapHost.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'||!drawActive||!touchDrawEnabled||!strokeMode()||e.target.closest('.leaflet-control,.leaflet-popup,.leaflet-note'))return;
+  if(!e.isPrimary||touchPointer!==null){e.preventDefault();return;}
+  e.preventDefault();e.stopImmediatePropagation();touchPointer=e.pointerId;
+  try{mapHost.setPointerCapture(e.pointerId)}catch{}
+  onDownRight({latlng:pointerLL(e),originalEvent:{button:2}});
+},true);
+mapHost.addEventListener('pointermove',e=>{
+  if(e.pointerId!==touchPointer)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  onMoveRight({latlng:pointerLL(e)});
+},true);
+mapHost.addEventListener('pointerup',e=>{
+  if(e.pointerId!==touchPointer)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  onMoveRight({latlng:pointerLL(e)});touchPointer=null;
+  onUpRight({latlng:pointerLL(e)});syncTouchMapGestures();
+  try{if(mapHost.hasPointerCapture(e.pointerId))mapHost.releasePointerCapture(e.pointerId)}catch{}
+},true);
+for(const event of ['pointercancel','lostpointercapture'])mapHost.addEventListener(event,e=>{
+  if(e.pointerId===touchPointer){cancelTouchStroke();syncTouchMapGestures();}
+},true);
+window.addEventListener('blur',()=>{cancelTouchStroke();syncTouchMapGestures();});
+const vv=window.visualViewport;
+let viewportFrame=0;
+function updateMobileViewport(){
+  if(viewportFrame)return;
+  viewportFrame=requestAnimationFrame(()=>{
+    viewportFrame=0;
+    const h=vv?vv.height:window.innerHeight;
+    const keyboard=Math.max(0,window.innerHeight-h-(vv?.offsetTop||0));
+    document.documentElement.style.setProperty('--ui-vh',h+'px');
+    document.documentElement.style.setProperty('--ui-keyboard',keyboard+'px');
+    document.body.classList.toggle('keyboard-open',touchLayout.matches&&keyboard>100);
+  });
+}
+vv?.addEventListener('resize',updateMobileViewport,{passive:true});
+vv?.addEventListener('scroll',updateMobileViewport,{passive:true});
+window.addEventListener('resize',updateMobileViewport,{passive:true});
+updateMobileViewport();

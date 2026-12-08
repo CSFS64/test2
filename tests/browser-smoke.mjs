@@ -1,4 +1,4 @@
-import { chromium } from 'playwright';
+import { chromium, devices } from 'playwright';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -77,6 +77,36 @@ try{
   await page.setViewportSize({width:375,height:812});
   await page.locator('#open-calendar').click();
   const r=await page.locator('#calendar-popup').boundingBox();assert.ok(r.x>=0&&r.x+r.width<=376&&r.y>=0&&r.y+r.height<=813);
+  await page.close();
+  const mobile=await browser.newPage({...devices['iPhone 13']});
+  mobile.on('pageerror',e=>{errors.push(e.message);console.error('Mobile pageerror:',e.message)});
+  await mobile.route('**/*',async route=>{
+    const u=new URL(route.request().url());if(u.origin===url)return route.continue();
+    const item=fixtures.find(([suffix])=>u.pathname.endsWith(suffix));if(item)return route.fulfill({path:item[1],contentType:item[2]});
+    if(route.request().resourceType()==='image')return route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lWQAAAAASUVORK5CYII=','base64')});
+    return route.fulfill({status:200,body:''});
+  });
+  await mobile.goto(url+'/?embed=1');
+  await mobile.waitForFunction(()=>/^\\d{4}-\\d{2}-\\d{2}$/.test(document.querySelector('#current-date').textContent),{},{timeout:30000});
+  const checkBounds=async(sel)=>{const r=await mobile.locator(sel).boundingBox(),v=mobile.viewportSize();assert.ok(r&&r.x>=-1&&r.y>=-1&&r.x+r.width<=v.width+1&&r.y+r.height<=v.height+1,sel+' out of viewport '+JSON.stringify(r));};
+  for(const sel of ['.logo-bar','.control-panel','#sidebar'])await checkBounds(sel);
+  assert.equal(await mobile.locator('#sidebar .dock-label:visible').count(),7);
+  await mobile.locator('#open-calendar').tap();await checkBounds('#calendar-popup');
+  await mobile.locator('#close-calendar').tap();
+  await mobile.locator('#btn-draw').tap();await checkBounds('#draw-panel');
+  assert.equal(await mobile.locator('#touch-pan').getAttribute('aria-pressed'),'true');
+  await mobile.locator('#touch-draw').tap();assert.equal(await mobile.locator('#touch-draw').getAttribute('aria-pressed'),'true');
+  assert.equal(await mobile.locator('#map').evaluate(el=>el.classList.contains('touch-ink')),true);
+  const cdp=await mobile.context().newCDPSession(mobile);
+  const touch=async(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]});
+  await touch('touchStart',100,150);await touch('touchMove',145,190);await touch('touchEnd',145,190);
+  assert.ok(await mobile.evaluate(()=>shapes.length>0),'touch drawing must add a shape');
+  await mobile.locator('#touch-pan').tap();assert.equal(await mobile.locator('#map').evaluate(el=>el.classList.contains('touch-ink')),false);
+  await mobile.locator('#close-draw-panel').tap();
+  await mobile.setViewportSize({width:320,height:568});for(const sel of ['.logo-bar','.control-panel','#sidebar'])await checkBounds(sel);
+  await mobile.locator('#open-calendar').tap();await checkBounds('#calendar-popup');await mobile.locator('#close-calendar').tap();
+  await mobile.setViewportSize({width:844,height:390});for(const sel of ['.logo-bar','.control-panel','#sidebar'])await checkBounds(sel);
+  await mobile.locator('#btn-draw').tap();await checkBounds('#draw-panel');await mobile.locator('#close-draw-panel').tap();
   assert.deepEqual(errors,[]);
-  console.log('Browser smoke passed: calendar, date selection, list lens, drawing radios, slider, Escape, mobile bounds');
+  console.log('Browser smoke passed: desktop, iPhone touch, drawing, 320px portrait and landscape bounds');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

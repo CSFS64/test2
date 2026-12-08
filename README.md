@@ -13,3 +13,6 @@ CSS glass is the first-paint and no-WebGL fallback. The WebGL adapter uses the o
 When adding a historical snapshot, run `npm run update:dates` and commit `data/available-dates.json` alongside it. Existing latest.json semantics remain unchanged.
 
 Do not merge to main until browser testing of map navigation, drawing, mobile layout, embedding, export and WebGL fallback is complete.
+
+## Mobile
+On touch screens use the bottom glass dock; short landscape windows use a side dock. Drawing has an explicit Move/Draw mode so ordinary map gestures do not create strokes. The legacy release is preserved in backup/production-pre-liquid-glass-2026-12-08.
