@@ -1504,6 +1504,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       choices: grows,
       step: () => moving,
       lens: (refresh) => {
+        if (el.id === 'geo-panel' && el.hasAttribute('data-popup-lite') && el.dataset.motion === 'open') return null
         if (refresh) readColours()
         const s = shape()
         if (!s?.c || (s.t < 0.004 && !isOpen())) {

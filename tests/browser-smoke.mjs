@@ -153,7 +153,14 @@ try{
   await page.keyboard.press('Escape');
   await page.locator('#btn-info').click();
   await page.locator('.info-row').first().waitFor({state:'visible',timeout:30000});
-  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>document.getElementById('info-panel').dataset.motion==='open');
+  const empty=await page.evaluate(()=>{
+    for(let y=120;y<innerHeight-100;y+=30)for(let x=innerWidth-70;x>innerWidth/2;x-=30){
+      const el=document.elementFromPoint(x,y);if(el?.closest('#map')&&!el.closest('.leaflet-control,.leaflet-popup,.leaflet-marker-icon,.leaflet-note'))return {x,y};
+    }return null;
+  });
+  assert.ok(empty);await page.mouse.click(empty.x,empty.y);
+  await page.waitForFunction(()=>document.getElementById('info-panel').dataset.motion==='closed');
   await page.setViewportSize({width:375,height:812});
   await page.locator('#open-calendar').click();
   await page.waitForFunction(()=>document.getElementById('calendar-popup').dataset.motion==='open');
@@ -162,28 +169,81 @@ try{
   const {defaultBrowserType,...mobileOptions}=devices['iPhone 13'];
   const mobile=await browser.newPage(mobileOptions);
   mobile.on('pageerror',e=>{errors.push(e.message);console.error('Mobile pageerror:',e.message)});
+  let hubBannerRequested=false;
   await mobile.route('**/*',async route=>{
+    if(route.request().url().includes('/assets/hub-banner.js'))hubBannerRequested=true;
     const u=new URL(route.request().url());if(u.origin===url)return route.continue();
     const item=fixtures.find(([suffix])=>u.pathname.endsWith(suffix));if(item)return route.fulfill({path:item[1],contentType:item[2]});
     if(route.request().resourceType()==='image')return route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lWQAAAAASUVORK5CYII=','base64')});
     return route.fulfill({status:200,body:''});
   });
-  await mobile.goto(url+'/?embed=1');
+  await mobile.goto(url+'/');
   await mobile.waitForFunction(()=>/^\d{4}-\d{2}-\d{2}$/.test(document.querySelector('#current-date').textContent),{},{timeout:30000});
   const checkBounds=async(sel)=>{if(sel.startsWith('#')&&sel!=='#sidebar')await mobile.waitForFunction(id=>document.getElementById(id)?.dataset.motion==='open',sel.slice(1));const r=await mobile.locator(sel).boundingBox(),v=mobile.viewportSize();assert.ok(r&&r.x>=-1&&r.y>=-1&&r.x+r.width<=v.width+1&&r.y+r.height<=v.height+1,sel+' out of viewport '+JSON.stringify(r));};
   for(const sel of ['.logo-bar','.control-panel','#sidebar'])await checkBounds(sel);
   assert.equal(await mobile.locator('#sidebar .dock-label:visible').count(),7);
   const rail=await mobile.locator('#sidebar').boundingBox(),timeline=await mobile.locator('.control-panel').boundingBox();
   assert.ok(rail.height>rail.width&&rail.x<20);
+  assert.ok(Math.abs(rail.y+rail.height/2-mobile.viewportSize().height/2)<4,'portrait dock must be vertically centered');
+  assert.equal(hubBannerRequested,false,'no automatic update banner on mobile');
+  assert.equal(await mobile.locator('.leaflet-control-scale').count(),0);
+  assert.equal(await mobile.locator('.leaflet-control-attribution').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
   assert.ok(timeline.y>mobile.viewportSize().height/2);
   await mobile.locator('#open-calendar').tap();await checkBounds('#calendar-popup');
   await mobile.locator('#close-calendar').tap();
-  await mobile.locator('#btn-draw').tap();await checkBounds('#draw-panel');
-  assert.equal(await mobile.locator('#touch-pan').getAttribute('aria-pressed'),'true');
-  await mobile.locator('#touch-draw').tap();assert.equal(await mobile.locator('#touch-draw').getAttribute('aria-pressed'),'true');
-  assert.equal(await mobile.locator('#map').evaluate(el=>el.classList.contains('touch-ink')),true);
+  await mobile.locator('#btn-geo').tap();await checkBounds('#geo-panel');
+  // Emulated Chromium has no OS keyboard: drive the real visualViewport resize
+  // listener with a synthetic occlusion, then restore it. Physical iOS/Android
+  // still needs visual acceptance.
+  await mobile.locator('#geo-input').tap();
+  const beforeGeo=await mobile.locator('#geo-panel').boundingBox();
+  await mobile.evaluate(()=>{
+    const vv=window.visualViewport;Object.defineProperty(vv,'height',{configurable:true,value:innerHeight-280});vv.dispatchEvent(new Event('resize'));
+  });
+  await mobile.waitForFunction(()=>document.body.classList.contains('keyboard-open'));
+  await mobile.waitForFunction(()=>document.getElementById('geo-panel').dataset.keyboardMotion==='moving');
+  await mobile.waitForFunction(()=>!document.getElementById('geo-panel').hasAttribute('data-keyboard-motion'));
+  const keyboardGeo=await mobile.locator('#geo-panel').boundingBox();
+  assert.ok(keyboardGeo.y+keyboardGeo.height<=mobile.viewportSize().height-270);
+  assert.equal(await mobile.locator('#sidebar').evaluate(el=>getComputedStyle(el).opacity),'0');
+  await mobile.evaluate(()=>{const vv=window.visualViewport;delete vv.height;document.getElementById('geo-input').blur();vv.dispatchEvent(new Event('resize'));});
+  await mobile.waitForFunction(()=>!document.body.classList.contains('keyboard-open'));
+  await mobile.waitForFunction(()=>!document.getElementById('geo-panel').hasAttribute('data-keyboard-motion'));
+  const restored=await mobile.locator('#geo-panel').boundingBox();
+  assert.ok(Math.abs(restored.x-beforeGeo.x)<2&&Math.abs(restored.y-beforeGeo.y)<2);
+  await mobile.waitForFunction(()=>getComputedStyle(document.getElementById('sidebar')).opacity==='1');
+  await mobile.locator('#close-geo-panel').tap();
+  await mobile.locator('#btn-basemap').tap();await checkBounds('#basemap-panel');
+  assert.equal(await mobile.locator('#basemap-panel').getAttribute('data-popup-lite'),'');
+  assert.equal(await mobile.locator('#basemap-panel').getAttribute('data-popup-mode'),'grow');
   const cdp=await mobile.context().newCDPSession(mobile);
   const touch=async(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]});
+  const drag=async(from,to)=>{
+    const a=await mobile.locator(from).boundingBox(),b=await mobile.locator(to).boundingBox();assert.ok(a&&b);
+    const x=a.x+a.width/2,y=a.y+a.height/2,x2=b.x+b.width/2,y2=b.y+b.height/2;
+    await touch('touchStart',x,y);
+    for(let i=1;i<=8;i++)await touch('touchMove',x+(x2-x)*i/8,y+(y2-y)*i/8);
+    await touch('touchEnd',x2,y2);
+  };
+  await mobile.locator('.bm-item[data-key=standard]').tap();
+  await drag('.bm-item[data-key=standard]','.bm-item[data-key=topo]');
+  assert.equal(await mobile.locator('.bm-item[data-key=topo]').getAttribute('aria-checked'),'true','touch drag selects another tab');
+  const blank=await mobile.evaluate(()=>{
+    for(let y=innerHeight-110;y>100;y-=20)for(let x=innerWidth-25;x>80;x-=20){
+      const el=document.elementFromPoint(x,y);if(el?.closest('#map')&&!el.closest('.leaflet-control,.leaflet-popup,.leaflet-marker-icon,.leaflet-note'))return {x,y};
+    }return null;
+  });
+  assert.ok(blank);await mobile.touchscreen.tap(blank.x,blank.y);
+  await mobile.waitForFunction(()=>document.getElementById('basemap-panel').dataset.motion==='closed');
+  await mobile.locator('#btn-draw').tap();await checkBounds('#draw-panel');
+  assert.equal(await mobile.locator('#touch-pan').getAttribute('aria-pressed'),'true');
+  assert.equal(await mobile.locator('#draw-weight').evaluate(el=>getComputedStyle(el).opacity),'0');
+  assert.ok(await mobile.locator('.draw-toolbar').isVisible());
+  assert.equal(await mobile.locator('.mobile-draw-switch').evaluate(el=>el.nextElementSibling.className),'draw-actions');
+  await mobile.locator('#touch-draw').tap();assert.equal(await mobile.locator('#touch-draw').getAttribute('aria-pressed'),'true');
+  assert.equal(await mobile.locator('.draw-toolbar').isVisible(),false);
+  assert.ok(await mobile.locator('#draw-undo').isVisible());
+  assert.equal(await mobile.locator('#map').evaluate(el=>el.classList.contains('touch-ink')),true);
   // Pick a genuinely unobstructed strip of map after the sheet has settled.
   await mobile.waitForFunction(()=>{const r=document.querySelector('#draw-panel').getBoundingClientRect();return r.height>40&&r.bottom<innerHeight-50;});
   const points=await mobile.evaluate(()=>{
@@ -200,6 +260,7 @@ try{
   await touch('touchMove',x2,y2);await touch('touchEnd',x2,y2);
   await mobile.waitForFunction(n=>shapes.length>n,count,{timeout:5000});
   await mobile.locator('#touch-pan').tap();assert.equal(await mobile.locator('#map').evaluate(el=>el.classList.contains('touch-ink')),false);
+  assert.ok(await mobile.locator('.draw-toolbar').isVisible());
   await mobile.locator('#close-draw-panel').tap();
   await mobile.setViewportSize({width:320,height:568});for(const sel of ['.logo-bar','.control-panel','#sidebar'])await checkBounds(sel);
   await mobile.locator('#open-calendar').tap();await checkBounds('#calendar-popup');await mobile.locator('#close-calendar').tap();

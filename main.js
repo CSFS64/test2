@@ -2536,21 +2536,46 @@ for(const event of ['pointercancel','lostpointercapture'])mapHost.addEventListen
 },true);
 window.addEventListener('blur',()=>{cancelTouchStroke();syncTouchMapGestures();});
 const vv=window.visualViewport;
-let viewportFrame=0;
+let viewportFrame=0,keyboardMotion=null,lastKeyboard=0;
+const keyboardChrome=[document.getElementById('sidebar'),document.querySelector('.control-panel'),document.querySelector('.logo-bar')].filter(Boolean);
+const keyboardReduced=matchMedia('(prefers-reduced-motion: reduce)');
 function updateMobileViewport(){
   if(viewportFrame)return;
   viewportFrame=requestAnimationFrame(()=>{
     viewportFrame=0;
     const h=vv?vv.height:window.innerHeight;
     const keyboard=Math.max(0,window.innerHeight-h-(vv?.offsetTop||0));
+    const wasOpen=document.body.classList.contains('keyboard-open');
+    const nextOpen=touchLayout.matches&&keyboard>100&&(document.activeElement===geoInput||wasOpen)&&geoPanel.dataset.motion==='open';
+    const changed=wasOpen!==nextOpen;
+    const moving=changed||(nextOpen&&Math.abs(keyboard-lastKeyboard)>2);
+    const animate=moving&&geoPanel.dataset.motion==='open'&&!keyboardReduced.matches&&typeof geoPanel.animate==='function';
+    const from=animate?geoPanel.getBoundingClientRect():null;
+    if(moving&&keyboardMotion){keyboardMotion.cancel();keyboardMotion=null;}
     document.documentElement.style.setProperty('--ui-vh',h+'px');
     document.documentElement.style.setProperty('--ui-keyboard',keyboard+'px');
-    document.body.classList.toggle('keyboard-open',touchLayout.matches&&keyboard>100);
+    document.body.classList.toggle('keyboard-open',nextOpen);
+    lastKeyboard=keyboard;
+    if(changed)for(const el of keyboardChrome)el.inert=nextOpen;
+    if(from){
+      const to=geoPanel.getBoundingClientRect();
+      if(Math.abs(from.x-to.x)+Math.abs(from.y-to.y)+Math.abs(from.width-to.width)>1){
+        // Animate actual position and width, not a scaled screenshot of the input.
+        // Retarget from the current visible rectangle when the keyboard reports intermediate sizes.
+        const key=r=>({left:r.left+'px',top:r.top+'px',width:r.width+'px',bottom:'auto',transform:'none'});
+        const motion=geoPanel.animate([key(from),key(to)],{duration:changed?240:160,easing:'cubic-bezier(.22,.75,.22,1)',fill:'both'});
+        keyboardMotion=motion;geoPanel.dataset.keyboardMotion='moving';
+        motion.finished.then(()=>{if(keyboardMotion===motion){keyboardMotion=null;motion.cancel();delete geoPanel.dataset.keyboardMotion;geoPanel.dispatchEvent(new Event('glass-measure'));}},()=>{});
+      }else delete geoPanel.dataset.keyboardMotion;
+    }else if(moving)delete geoPanel.dataset.keyboardMotion;
   });
 }
 vv?.addEventListener('resize',updateMobileViewport,{passive:true});
 vv?.addEventListener('scroll',updateMobileViewport,{passive:true});
 window.addEventListener('resize',updateMobileViewport,{passive:true});
+geoInput?.addEventListener('focus',updateMobileViewport);
+geoInput?.addEventListener('blur',updateMobileViewport);
+window.addEventListener('kalyna-panel-phase',e=>{if(e.detail.id==='geo-panel'&&e.detail.phase!=='open'){if(keyboardMotion){keyboardMotion.cancel();keyboardMotion=null;delete geoPanel.dataset.keyboardMotion;}updateMobileViewport();}});
 updateMobileViewport();
 
 // All seven panels share a serial, last-intent-wins motion controller.
