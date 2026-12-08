@@ -381,7 +381,7 @@ function renderCalendar(){
     const same=date.getUTCMonth()===month-1,enabled=same&&dates.has(key);
     day.disabled=!enabled;day.classList.toggle('outside',!same);day.classList.toggle('available',enabled);
     day.setAttribute('aria-pressed',String(key===selected&&enabled));
-    if(enabled)day.onclick=()=>{calendarPopup.classList.add('hidden');openCalBtn.focus({preventScroll:true});updateDate(parseDate(key));};
+    if(enabled)day.onclick=()=>{updateDate(parseDate(key));};
     frag.appendChild(day);
   }
   calGrid.replaceChildren(frag);
@@ -405,7 +405,7 @@ calGrid.addEventListener('keydown',e=>{
   e.preventDefault();for(let n=i+step;n>=0&&n<buttons.length;n+=Math.sign(step)){if(!buttons[n].disabled){buttons[n].focus();break;}}
 });
 if (todayBtn) {
-  todayBtn.onclick = () => { if (latestDate) updateDate(latestDate); calendarPopup?.classList.add('hidden'); };
+  todayBtn.onclick = () => { if (latestDate) updateDate(latestDate); };
 }
 if (closeCalBtn && calendarPopup) {
   closeCalBtn.onclick = () => calendarPopup.classList.add('hidden');
@@ -2463,7 +2463,7 @@ loadAvailableDates().catch(err => { console.error(err); showMessage('地图初�
     const button=document.getElementById(buttonId),panel=document.getElementById(panelId);
     if(!button||!panel)continue;
     button.setAttribute('aria-controls',panelId);
-    const sync=()=>button.setAttribute('aria-expanded',String(!panel.classList.contains('hidden')));
+    const sync=()=>{const open=!panel.classList.contains('hidden');button.setAttribute('aria-expanded',String(open));panel.inert=!open;};
     new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['class']});sync();
   }
 })();
@@ -2495,9 +2495,9 @@ loadAvailableDates().catch(err => { console.error(err); showMessage('地图初�
       if(owner!==el)return;
       tip.textContent=el.dataset.tooltip;tip.hidden=false;
       const b=el.getBoundingClientRect(),t=tip.getBoundingClientRect();
-      const sidebar=el.closest('#sidebar'),side=sidebar&&innerWidth>700;
+      const sidebar=el.closest('#sidebar'),side=!!sidebar;
       const x=side?b.right+10:b.left+(b.width-t.width)/2;
-      const y=side?b.top+(b.height-t.height)/2:b.bottom+8;
+      const y=side?b.top+(b.height-t.height)/2:el.closest('.control-panel')?b.top-t.height-8:b.bottom+8;
       tip.style.left=Math.max(8,Math.min(x,innerWidth-t.width-8))+'px';
       tip.style.top=Math.max(8,Math.min(y,innerHeight-t.height-8))+'px';
     },350);

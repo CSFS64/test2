@@ -611,3 +611,112 @@ button[aria-busy=true]{opacity:.55;cursor:progress}
  #ruler-panel{max-height:min(38dvh,calc(var(--ui-vh) - var(--mobile-top) - var(--mobile-bottom) - 20px));}
  #draw-panel .panel-scroll{scroll-padding:8px;}
 }
+
+/* V7: a subtle moving glass surface behind the live contents. */
+[data-liquid-segment]{touch-action:pan-y;isolation:isolate}
+[data-liquid-segment][data-lens-ready]>button{z-index:1;isolation:isolate}
+[data-liquid-segment][data-lens-ready] [data-glass-highlight]{opacity:0!important}
+[data-liquid-segment] .segment-lens{
+ position:absolute;left:0;top:0;z-index:0;pointer-events:none;opacity:0;
+ border-radius:999px;background:linear-gradient(155deg,#ffffffb0,#f7fcf6a0 58%,#dbe9de9c);
+ border:1px solid #ffffffbd;box-shadow:inset 0 1px 1px #fffe,inset 0 -1px 2px #61877615,0 2px 5px #1a38291f;
+ transition:opacity 130ms ease;will-change:transform;
+}
+[data-liquid-segment] .segment-lens.visible{opacity:1}
+[data-liquid-segment] button:hover:not(.selected){background:#ffffff35}
+#basemap-panel .bm-grid{padding:4px;gap:4px;overflow:clip}
+#basemap-panel .bm-grid .segment-lens{
+ border-radius:15px;background:linear-gradient(145deg,#ffffff8c,#dbe9de55);
+ border-color:#fff9;box-shadow:inset 0 1px 1px #fff9,0 1px 3px #233d3014;
+}
+#basemap-panel .bm-item{padding:6px}
+#basemap-panel .bm-thumb{z-index:2;opacity:1!important;filter:none!important;transform:none!important}
+#basemap-panel .bm-label{color:inherit;opacity:1!important}
+#basemap-panel .bm-item.selected .bm-thumb{box-shadow:0 0 0 1px #27654d55,0 2px 5px #17251d18}
+#draw-colors .color-chip{opacity:1!important;transform:none!important;filter:none!important}
+#draw-colors{padding:4px}
+/* Shared rail anchor and a separate bottom-centered timeline. */
+:root{
+ --rail-left:calc(var(--gap) + env(safe-area-inset-left,0px));
+ --rail-top:calc(var(--gap) + env(safe-area-inset-top,0px) + var(--header) + 10px);
+ --rail-gap:8px;
+ --timeline-bottom:calc(18px + env(safe-area-inset-bottom,0px));
+ --timeline-reserve:calc(var(--timeline-bottom) + var(--header) + 10px);
+ --panel-limit:calc(100dvh - var(--rail-top) - var(--timeline-reserve));
+}
+.top-panel{top:calc(var(--gap) + env(safe-area-inset-top,0px));left:var(--rail-left);right:auto;height:var(--header);width:max-content;justify-content:flex-start}
+.control-panel{position:absolute;z-index:1001;top:auto;bottom:var(--timeline-bottom);left:50%;right:auto;transform:translateX(-50%);margin:0;height:var(--header);max-width:calc(100% - 16px);overflow:clip}
+#sidebar{top:var(--rail-top);bottom:auto;left:var(--rail-left);transform:none;width:var(--dock);height:auto;max-height:var(--panel-limit);border-radius:28px;padding:5px}
+.dock-scroll{flex:1;min-height:0;max-height:calc(var(--panel-limit) - 12px)}
+#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel{
+ top:var(--rail-top);bottom:auto;left:calc(var(--rail-left) + var(--dock) + var(--rail-gap));right:auto;transform:none;
+ width:min(340px,calc(100vw - var(--rail-left) - var(--dock) - var(--rail-gap) - var(--gap) - env(safe-area-inset-right,0px)));
+ max-height:var(--panel-limit);border-radius:24px;
+}
+#calendar-popup{top:auto;bottom:var(--timeline-reserve);left:50%;right:auto;transform:translateX(-50%);width:min(330px,calc(100vw - 20px));max-height:var(--panel-limit)}
+.map-toast{bottom:calc(var(--timeline-reserve) + 4px)}
+/* Keep the outgoing surface rendered until the fade finishes. */
+:is(#calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel){
+ animation:none;opacity:1;translate:0 0;
+ transition:opacity 210ms var(--ease),translate 240ms var(--ease),display 240ms allow-discrete;
+}
+:is(#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel).hidden{opacity:0;translate:-6px 0;pointer-events:none;z-index:1000}
+#calendar-popup.hidden{opacity:0;translate:0 8px;pointer-events:none;z-index:1000}
+@starting-style{
+ :is(#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel):not(.hidden){opacity:0;translate:-6px 0}
+ #calendar-popup:not(.hidden){opacity:0;translate:0 8px}
+}
+/* A persistent highlight fades in both directions. */
+#sidebar .icon,#open-calendar{isolation:isolate;background:transparent!important;box-shadow:none!important;transition:color 220ms var(--ease),transform 220ms var(--ease)}
+#sidebar .icon::before,#open-calendar::after{
+ content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+ background:var(--glass-pill);box-shadow:var(--glass-edge);opacity:0;transform:scale(.92);
+ transition:opacity 220ms var(--ease),transform 250ms var(--ease)
+}
+#sidebar .icon:is([aria-expanded=true],[aria-pressed=true],.active)::before,#open-calendar[aria-expanded=true]::after{opacity:1;transform:scale(1)}
+#sidebar .icon:hover:not(:disabled):not([aria-expanded=true]):not([aria-pressed=true])::before,#open-calendar:hover:not([aria-expanded=true])::after{opacity:.45;transform:scale(1)}
+#sidebar .icon:active:not(:disabled)::before,#open-calendar:active::after{opacity:.85;transform:scale(.96)}
+@media (hover:none){#sidebar .icon:not([aria-expanded=true]):not([aria-pressed=true])::before,#open-calendar:not([aria-expanded=true])::after{opacity:0}}
+@media (max-width:700px), (pointer:coarse) and (max-width:1024px){
+ :root{--gap:8px;--dock:54px;--header:54px;--rail-gap:6px;--timeline-bottom:calc(14px + var(--safe-bottom));--panel-limit:calc(var(--ui-vh) - var(--rail-top) - var(--timeline-reserve) - 2px)}
+ .top-panel{left:var(--rail-left);right:auto;gap:0}
+ .logo-bar{padding:7px 10px}
+ .brand-name{display:flex}.brand-name strong{font-size:13px}.brand-name>span{font-size:8px}
+ #sidebar{display:flex;flex-direction:column;align-items:center;left:var(--rail-left);top:var(--rail-top);bottom:auto;transform:none;width:var(--dock);height:auto;max-height:var(--panel-limit);padding:4px;border-radius:25px}
+ .dock-scroll{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:2px;overflow-x:hidden;overflow-y:auto;height:auto;max-height:calc(var(--panel-limit) - 10px);width:100%}
+ #sidebar .icon{height:45px;min-height:45px;width:100%;border-radius:19px;gap:2px;flex-shrink:0}
+ #sidebar .icon svg{width:20px;height:20px}.dock-label{font-size:9px}
+ .control-panel{height:var(--header);padding:4px;gap:1px;max-width:calc(100vw - 16px - var(--safe-left) - var(--safe-right))}
+ .control-panel button{width:40px;height:44px}.date-stack{min-width:94px}
+ #update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel{top:var(--rail-top);bottom:auto;left:calc(var(--rail-left) + var(--dock) + var(--rail-gap));right:auto;transform:none;max-height:var(--panel-limit);padding:12px;gap:8px}
+ #calendar-popup{top:auto;bottom:var(--timeline-reserve);left:50%;right:auto;transform:translateX(-50%);max-height:var(--panel-limit);padding:13px;gap:8px}
+ #draw-panel{max-height:min(46dvh,var(--panel-limit))}
+ #ruler-panel{max-height:min(38dvh,var(--panel-limit))}
+ .calendar-header,.update-header,.panel-header{min-height:40px}
+ .close-btn{width:40px;height:40px}
+ .draw-tool-row{gap:1px;padding:3px}.draw-tool{height:39px}
+ #draw-colors{gap:1px;padding:3px}#draw-colors .draw-color{min-height:24px;padding:3px}
+ #basemap-panel .bm-item{padding:4px}.bm-label{font-size:11px}
+ .geo-go{padding-inline:10px}
+ .touch-mode-group button{font-size:11px;gap:3px}
+ .leaflet-bottom.leaflet-left{left:calc(var(--safe-left) + 8px);bottom:var(--timeline-reserve)}
+ .map-toast{bottom:calc(var(--timeline-reserve) + 4px + var(--ui-keyboard))}
+ .keyboard-open .control-panel{visibility:hidden}
+ .keyboard-open #geo-panel{top:auto;bottom:calc(var(--ui-keyboard) + 12px);left:50%;transform:translateX(-50%);width:min(460px,calc(100% - 20px));max-height:calc(var(--ui-vh) - 24px)}
+}
+@media(max-width:359px){
+ :root{--header:48px;--dock:48px;--rail-gap:5px}
+ .control-panel button{width:36px;height:40px}.date-stack{min-width:84px}
+ #sidebar .icon{height:42px;min-height:42px}#sidebar .icon svg{width:18px;height:18px}
+ .draw-tool svg{width:15px;height:15px}.draw-toolbar{gap:6px}
+ #draw-panel,#geo-panel,#basemap-panel{padding:10px}.touch-mode-group button svg{display:none}
+}
+@media (orientation:landscape) and (max-height:500px) and (max-width:1024px){
+ :root{--header:46px;--timeline-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+ #draw-panel,#ruler-panel{max-height:var(--panel-limit)}
+ #sidebar .icon{height:40px;min-height:40px}
+ #calendar-popup{max-height:var(--panel-limit)}
+}
+@media(prefers-reduced-motion:reduce){
+ :is(#calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel),#sidebar .icon::before,#open-calendar::after{transition:none!important;translate:0 0}
+}

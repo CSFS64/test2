@@ -2,7 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { createPortal } from 'react-dom';
 import { GlassLayer } from './vendor/glass-layer';
-import { GlassLens } from './vendor/glass-lens';
+import { installSegmentLens } from './segment-lens';
 import { stepSpring } from './vendor/controls/glass/physics';
 
 // A single continuous lens per dock/capsule. Native CSS handles live backdrop and readable
@@ -15,7 +15,7 @@ mount.hidden=true;document.body.append(mount);
 const root=createRoot(mount);
 const ids=new WeakMap<Element,number>();let nextId=0;
 let frame=0,previous:Element[]=[];
-let priorSegments='';
+if(mapPage)document.querySelectorAll<HTMLElement>('[data-liquid-segment]').forEach(installSegmentLens);
 const panelOptics={tintColor:'#f5faf6',bendMode:'radial' as const,refraction:.65,bendDepth:.75,bendCurve:12,dispersion:0,saturation:1.15,light:.18,rim:.40,inner:.06,reflection:.18,caustic:0,mirror:0,cursorLight:false,shadow:0,borderAlpha:.08,outlineAlpha:.06};
 const optics={tintColor:'#f6faf4',bendMode:'radial' as const,refraction:.52,bendDepth:.65,bendCurve:12,
   dispersion:0,saturation:1.35,light:.12,rim:.25,inner:0,reflection:.12,caustic:0,mirror:0,
@@ -23,11 +23,7 @@ const optics={tintColor:'#f6faf4',bendMode:'radial' as const,refraction:.52,bend
 function refresh(){
   frame=0;
   const targets=Array.from(document.querySelectorAll<HTMLElement>(selectors)).filter(e=>e.getClientRects().length>0 && getComputedStyle(e).visibility!=='hidden');
-  const segments=Array.from(document.querySelectorAll<HTMLElement>('[data-liquid-segment]')).filter(e=>e.getClientRects().length>0);
-  const selected=segments.map(e=>e.querySelector<HTMLElement>('[aria-checked=true]')?.dataset.tool||e.querySelector<HTMLElement>('[aria-checked=true]')?.dataset.color||e.querySelector<HTMLElement>('[aria-checked=true]')?.dataset.key||'');
-  const signature=segments.map((e,i)=>{if(!ids.has(e))ids.set(e,++nextId);return ids.get(e)+':'+selected[i]}).join('|');
-  if(targets.length===previous.length&&targets.every((e,i)=>e===previous[i])&&signature===priorSegments)return;
-  priorSegments=signature;
+  if(targets.length===previous.length&&targets.every((e,i)=>e===previous[i]))return;
   for(const e of previous)if(!targets.includes(e))e.removeAttribute('data-glass-host');
   previous=targets;
   root.render(<>{targets.map(e=>{
@@ -35,11 +31,14 @@ function refresh(){
     e.setAttribute('data-glass-host','');
     const panel=e.matches(panelSelector+",#map-toast");
     return createPortal(<GlassLayer material={panel?"tinted":"clear"} tint={mapPage ? .24 : .68} blur={3} pull={false} swell={false} live={false} optics={panel?panelOptics:optics}/>,e,String(ids.get(e)));
-  })}{segments.map((e,i)=>{if(!ids.has(e))ids.set(e,++nextId);return createPortal(<GlassLens value={selected[i]||null}/>,e,'lens-'+ids.get(e));})}</>);
+  })}</>);
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(refresh)}
 const observer=new MutationObserver(schedule);
-for(const el of document.querySelectorAll(selectors+',[data-liquid-segment]'))observer.observe(el,{attributes:true,attributeFilter:['class','hidden','aria-checked'],subtree:el.hasAttribute('data-liquid-segment')});
+for(const el of document.querySelectorAll(selectors)){
+  observer.observe(el,{attributes:true,attributeFilter:['class','hidden']});
+  el.addEventListener('transitionend',e=>{if(e.target===el&&(e as TransitionEvent).propertyName==='display')schedule();});
+}
 window.addEventListener('resize',schedule,{passive:true});schedule();
 const map=(window as any).map;
 if(map)map.on('moveend zoomend layeradd',()=>previous.filter(e=>!e.matches(panelSelector+',#map-toast')).forEach(e=>e.dispatchEvent(new Event('glass-measure'))));
