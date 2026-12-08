@@ -11,7 +11,7 @@
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
 
-  <link rel="stylesheet" href="style.css?v=9.5" />
+  <link rel="stylesheet" href="style.css?v=9.5.1" />
   
   <script>
     (function () {
@@ -123,18 +123,17 @@
     </div>
     <div class="stats-switch" role="radiogroup" aria-label="统计类型" data-liquid-segment data-glass-host>
       <button type="button" data-stats-view="territory" class="selected" aria-checked="true" role="radio">领土统计</button>
-      <button type="button" data-stats-view="sbs" aria-checked="false" role="radio">SBS</button>
+      <button type="button" data-stats-view="sbs" aria-checked="false" role="radio">无人系统部队</button>
     </div>
     <div id="info-content" class="update-list"></div>
-    <div id="sbs-content" class="hidden" aria-label="SBS 公开统计档案">
-      <div class="sbs-caption">官方公开报告 · 统计档案</div>
+    <div id="sbs-content" class="hidden" aria-label="无人系统部队统计">
+      <div class="sbs-last-update" role="status"><span>最后更新日期：</span><time id="sbs-last-update">—</time></div>
       <div id="sbs-scope" class="sbs-units" role="group" aria-label="报告单位"></div>
       <div id="sbs-report"></div>
       <div class="sbs-source-card">
         <div><strong>无人系统部队</strong><small>官方信息与原始来源</small></div>
         <a href="https://usforces.army/" target="_blank" rel="noopener noreferrer">官方网站</a>
       </div>
-      <p class="sbs-disclaimer">数据为来源机构公开发布的统计，未经本地图独立核实。报告日期独立于地图历史日期。</p>
     </div>
   </div>
 
@@ -232,7 +231,7 @@
   <script src="https://unpkg.com/leaflet-image/leaflet-image.js"></script>
 
   <script src="main.js?v=9.5"></script>
-  <script type="module" src="assets/sbs/statistics.js?v=4"></script>
+  <script type="module" src="assets/sbs/statistics.js?v=5"></script>
   <script type="module" src="assets/glass-loader.js?v=9.5"></script>
 </body>
 </html>
