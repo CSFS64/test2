@@ -10,36 +10,11 @@ let availableDateStrs = [];     // "YYYY-MM-DD" 字符串数组（用于相邻�
 let serverLatestStr = null;     // 来自 latest.json 的 YYYY-MM-DD
 const LATEST_SEEN_KEY = 'kalyna_latest_seen_date_v1';
 
-// ===================== Map Notes =====================
-const MAP_NOTES_API = "https://map-api.20060303jjc.workers.dev"; // 你的 worker
-// popup 参数
-const NOTE_POPUP_OPTS = {
-  className: "mn-popup",
-  minWidth: 420,
-  maxWidth: 900,
-  autoPan: true
-};
-
 /* ===================== 地图初始化 ===================== */
 const map = L.map('map', { tap: false, zoomControl: false, preferCanvas: true }).setView([48.6, 37.9], 10);
-// ===== Map Note: 独立 Pane 置顶，强制 SVG 命中稳定 =====
-const mapNotePane = map.createPane('mapNotePane');
-mapNotePane.style.zIndex = 9999;          // 高于 overlayPane(400) / markerPane(600)
-mapNotePane.style.pointerEvents = 'none';
-
-const mapNoteSvgRenderer = L.svg({ padding: 0.5 });
-
+window.map = map;
 // 共享 Canvas 渲染器
 const vecRenderer = L.canvas({ padding: 0.5 });
-
-// ===================== Map Notes State =====================
-const notesLayer = L.layerGroup().addTo(map);
-
-// 仅内存保存 edit_token：刷新就没（符合你之前的设计）
-const noteEditTokens = new Map(); // note_id -> edit_token
-
-// 本地缓存（可选）：避免重复渲染
-let approvedNotesCache = new Map(); // id -> marker
 
 /* ===================== 底图切换（🛠️） ===================== */
 // 1) 定义底图集合（无需密钥）
@@ -85,7 +60,8 @@ function setBasemap(key){
   // 更新 UI 选中态
   document.querySelectorAll('#basemap-panel .bm-item').forEach(el => el.classList.remove('selected'));
   const sel = document.querySelector(`#basemap-panel .bm-item[data-key="${key}"]`);
-  sel && sel.classList.add('selected');
+  if (sel) sel.classList.add('selected');
+  document.querySelectorAll('#basemap-panel .bm-item').forEach(el => el.setAttribute('aria-pressed', String(el === sel)));
 }
 
 // 5) 初始化：把你原来的底图替换成我们管理的 baseLayer
@@ -130,6 +106,8 @@ if (!basemapPanel) {
   basemapPanel.querySelector('#close-basemap').onclick = () => basemapPanel.classList.add('hidden');
   basemapPanel.querySelectorAll('.bm-item').forEach(el => {
     el.addEventListener('click', () => setBasemap(el.dataset.key));
+    el.tabIndex = 0; el.setAttribute('role','button');
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } });
   });
 }
 
@@ -175,70 +153,6 @@ function fetchJsonNoCache(url) {
   });
 }
 
-async function loadApprovedNotes() {
-  // 你后端如果按日期分 notes，可把 dateStr 作为 query；这里先做全量
-  const url = `${MAP_NOTES_API}/api/notes?status=approved`;
-
-  let data;
-  try {
-    data = await fetchJsonNoCache(url);
-  } catch (e) {
-    console.warn("[notes] load failed:", e);
-    return;
-  }
-
-  // 假设返回是数组：[{id, lat, lng, title, body, link_text, link_url, status}]
-  if (!Array.isArray(data)) {
-    console.warn("[notes] unexpected response:", data);
-    return;
-  }
-
-  for (const n of data) {
-    if (!n || !n.id) continue;
-    if (approvedNotesCache.has(n.id)) continue;
-
-    const mk = L.circleMarker([n.lat, n.lng], {
-        pane: 'mapNotePane',
-        renderer: mapNoteSvgRenderer,
-        radius: 10,           // 圆点大小
-        color: '#ffffff',     // 边框颜色：纯白
-        weight: 4,            // ★ 视觉上的白边粗细，想要更粗可以改成 5 或 6
-        opacity: 0.7,           // 边框不透明度
-        fillColor: '#ffff00', // 填充黄色
-        fillOpacity: 1,       // 填充不透明度
-        interactive: true,
-        className: 'map-note-dot' 
-    }).addTo(notesLayer);
-
-    mk.bindPopup(renderNotePopupHTML(n), NOTE_POPUP_OPTS);
-    approvedNotesCache.set(n.id, mk);
-  }
-}
-
-function renderNotePopupHTML(n) {
-  const esc = (s) => String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-
-  const title = esc(n.title || "");
-  const body = esc(n.body || "");
-  const linkText = esc(n.link_text || "");
-  const linkUrl = esc(n.link_url || "");
-
-  const linkHTML = (linkUrl)
-    ? `<div style="margin-top:8px"><a href="${linkUrl}" target="_blank" rel="noopener">${linkText || linkUrl}</a></div>`
-    : "";
-
-  return `
-    <div class="note-popup">
-      <div style="font-weight:700; margin-bottom:8px; font-size:16px;">${title}</div>
-      ${body ? `<div class="note-popup-body" style="opacity:.95;">${body}</div>` : ""}
-      ${linkHTML}
-    </div>
-  `;
-}
-
 // 本地存储安全读写（防止隐身/禁用 localStorage 报错）
 function safeGetLatestSeen() {
   try {
@@ -257,7 +171,7 @@ function safeSetLatestSeen(dateStr) {
 
 /* ===================== “新更新”提示（高亮 🔔 按钮） ===================== */
 function setUpdateBadge(on) {
-  const bell = document.querySelector('.icon-group .icon:nth-child(3)');
+  const bell = document.getElementById('btn-updates');
   if (!bell) return;
   if (on) bell.classList.add('has-new-update');
   else bell.classList.remove('has-new-update');
@@ -285,26 +199,39 @@ function setUpdateBadge(on) {
 })();
 
 /* ===================== 轻提示 ===================== */
+let toastTimer;
 function showMessage(msg) {
-  alert(msg);
+  let el = document.getElementById('map-toast');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'map-toast'; el.className = 'map-toast';
+    el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el);
+  }
+  el.textContent = msg; el.classList.remove('hidden'); clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 3400);
 }
 
 /* ===================== 加载某天前线图层 ===================== */
-function loadDataForDate(dateStr) {
+let frontlineRequest = 0;
+let frontlineController = null;
+async function loadDataForDate(dateStr) {
   const url = `data/frontline-${dateStr}.json`;
 
-  fetch(url)
+  const id = ++frontlineRequest;
+  frontlineController?.abort();
+  const controller = new AbortController();
+  frontlineController = controller;
+  return fetch(url, {signal:controller.signal})
     .then(res => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
     })
     .then(data => {
-      if (currentLayer) map.removeLayer(currentLayer);
-
-      currentLayer = L.geoJSON(data, {
+      if (id !== frontlineRequest) return false;
+      if (data?.type !== 'FeatureCollection' || !Array.isArray(data.features)) throw new Error('Invalid GeoJSON');
+      const nextLayer = L.geoJSON(data, {
         renderer: vecRenderer,
         style: feature => {
-          const name = feature.properties.Name?.toLowerCase();
+          const name = feature.properties?.Name?.toLowerCase();
           if (name === 'dpr')       return { color: 'purple',   fillOpacity: 0.25, weight: 2   };
           if (name === 'red')       return { color: '#E60000',  fillOpacity: 0.2,  weight: 1.5 };
           if (name === 'lib')       return { color: '#00A2E8',  fillOpacity: 0.2,  weight: 1.5 };
@@ -312,108 +239,65 @@ function loadDataForDate(dateStr) {
           if (name === 'contested') return { color: 'white',    fillOpacity: 0.25, weight: 0   };
           return { color: 'black',  fillOpacity: 0.3 };
         }
-      }).addTo(map);
-    })
-    .catch(() => {
-      showMessage('当日暂未更新');
-      if (currentLayer) {
-        map.removeLayer(currentLayer);
-        currentLayer = null;
-      }
-    });
-}
-
-/* ===================== 加载可用日期（latest + 列表） ===================== */
-/* ===================== 加载可用日期（latest + 列表） ===================== */
-function loadAvailableDates() {
-  const lastSeen = safeGetLatestSeen(); // 上一次用户“确认看过”的最新日期（YYYY-MM-DD 字符串）
-
-  // 1) latest.json —— 只在首次加载页面时请求一次，并关闭缓存
-  fetchJsonNoCache("data/latest.json")
-    .then(obj => {
-      serverLatestStr = String(obj.date).trim(); // 服务器声明的最新日期
-      const [yyyy, mm, dd] = serverLatestStr.split('-');
-      latestDate = new Date(Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd)));
-      latestDate.setUTCHours(0, 0, 0, 0);
-
-      // 给 datePicker 设 max（无论如何都用服务器最新）
-      if (datePicker) {
-        datePicker.max = formatDate(latestDate);
-      }
-
-      // 决定“初始展示哪一天”
-      let initialDate = latestDate;            // 默认：当前服务器最新
-      const serverStr = serverLatestStr;
-      const storedStr = lastSeen;
-
-      if (!storedStr) {
-        // ✅ 用户第一次访问：像现在一样，直接跳最新并记一笔
-        initialDate = latestDate;
-        safeSetLatestSeen(serverStr);
-        setUpdateBadge(false);
-      } else if (serverStr > storedStr) {
-        // ✅ 有比“上次看过”更新的更新：
-        //    1. 初始仍停留在旧的 storedStr（用户熟悉的那天）
-        //    2. 点亮 🔔 提示有新更新
-        const [sy, sm, sd] = storedStr.split('-');
-        initialDate = new Date(Date.UTC(Number(sy), Number(sm) - 1, Number(sd)));
-        initialDate.setUTCHours(0, 0, 0, 0);
-        setUpdateBadge(true);
-      } else {
-        // ✅ 没有比上次更新更新的内容：正常按当前 latest 来
-        initialDate = latestDate;
-        setUpdateBadge(false);
-      }
-
-      // 这里才真正驱动地图与 UI
-      updateDate(initialDate);
-
-      // 把 latestDate 也塞进 availableDates 备用
-      availableDates.push(latestDate);
-    })
-    .catch(() => {
-      // latest.json 拉不到：退回“今天”（UTC 当地零点），只用于首次展示
-      latestDate = new Date();
-      const todayUTC = new Date(Date.UTC(
-        latestDate.getUTCFullYear(),
-        latestDate.getUTCMonth(),
-        latestDate.getUTCDate()
-      ));
-      serverLatestStr = formatDate(todayUTC);  // 当成一个临时“最新日期”
-      updateDate(todayUTC);
-      setUpdateBadge(false);
-    });
-
-  // 2) available-dates.json —— 用来给“相邻有更新”的跳转列表
-  fetchJsonNoCache("data/available-dates.json")
-    .then(dates => {
-      // 文件里的日期 → UTC Date → YYYY-MM-DD
-      const fromFile = dates.map(s => {
-        const [y, m, d] = s.split('-');
-        return formatDate(new Date(Date.UTC(+y, +m - 1, +d)));
       });
-      const addLatest = latestDate ? [formatDate(latestDate)] : (serverLatestStr ? [serverLatestStr] : []);
-      availableDateStrs = Array.from(new Set([...fromFile, ...addLatest])).sort();
-      availableDates = availableDateStrs.map(s => parseDate(s));
+      nextLayer.addTo(map);
+      if (currentLayer) map.removeLayer(currentLayer);
+      currentLayer = nextLayer;
+      return true;
     })
-    .catch(() => {
-      // 文件不可用：退回 updates + latestDate 兜底
-      ensureAvailableDateStrsReady();
+    .catch(err => {
+      if (id === frontlineRequest && err.name !== 'AbortError') showMessage('无法加载该日期，已保留原地图');
+      return false;
     });
 }
 
-/* ===================== 更新日期（驱动 UI + 地图） ===================== */
-function updateDate(date) {
+/* Date state: commit only after successful rendering. */
+let dateRequest = 0;
+let loadedDateStr = null;
+let requestedDateStr = null;
+function validDateStr(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(parseDate(value).getTime()) && formatDate(parseDate(value)) === value;
+}
+async function loadAvailableDates() {
+  const [latest, list] = await Promise.allSettled([
+    fetchJsonNoCache('data/latest.json'), fetchJsonNoCache('data/available-dates.json')
+  ]);
+  const fileDates = list.status === 'fulfilled' && Array.isArray(list.value) ? list.value.filter(validDateStr) : [];
+  const declared = latest.status === 'fulfilled' ? latest.value?.date : null;
+  const candidates = (fileDates.length ? fileDates : updates.map(u => u.date)).filter(validDateStr).sort();
+  serverLatestStr = validDateStr(declared) ? declared : candidates.at(-1) || null;
+  if (!serverLatestStr) { showMessage('无法读取历史日期'); return; }
+  latestDate = parseDate(serverLatestStr);
+  availableDateStrs = [...new Set([...candidates, serverLatestStr])].filter(d => d <= serverLatestStr).sort();
+  availableDates = availableDateStrs.map(parseDate);
+  datePicker.min = availableDateStrs[0]; datePicker.max = serverLatestStr;
+  const seen = safeGetLatestSeen();
+  const initial = validDateStr(seen) && availableDateStrs.includes(seen) && seen < serverLatestStr ? seen : serverLatestStr;
+  setUpdateBadge(initial !== serverLatestStr);
+  const ok = await updateDate(parseDate(initial));
+  if (!ok && initial !== serverLatestStr && !loadedDateStr && !requestedDateStr) await updateDate(latestDate);
+}
+async function updateDate(date) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return false;
   const formatted = formatDate(date);
+  if (!validDateStr(formatted) || (serverLatestStr && formatted > serverLatestStr)) return false;
+  const id = ++dateRequest;
+  requestedDateStr = formatted;
+  currentDateEl.setAttribute('aria-busy','true');
+  const ok = await loadDataForDate(formatted);
+  if (id !== dateRequest) return false;
+  requestedDateStr = null;
+  currentDateEl.removeAttribute('aria-busy');
+  if (!ok) { if (datePicker) datePicker.value = loadedDateStr || ''; return false; }
+  loadedDateStr = formatted;
   if (currentDateEl) currentDateEl.textContent = formatted;
   if (datePicker) datePicker.value = formatted;
-  loadDataForDate(formatted);
   setSelectedUpdateItem(formatted);
+  if (formatted === serverLatestStr) { safeSetLatestSeen(formatted); setUpdateBadge(false); }
+  if (infoPanel && !infoPanel.classList.contains('hidden')) renderInfoPanel(formatted);
+  return true;
 }
-
-/* ===================== 初始化 ===================== */
-loadAvailableDates();
-loadApprovedNotes();
 
 /* ===================== 相邻“有更新”的日期跳转 ===================== */
 function ensureAvailableDateStrsReady(){
@@ -453,14 +337,14 @@ const nextBtn = document.getElementById('next-day');
 
 if (prevBtn) prevBtn.onclick = () => {
   ensureAvailableDateStrsReady();
-  const cur  = currentDateEl.textContent.trim();
+  const cur  = requestedDateStr || loadedDateStr || currentDateEl.textContent.trim();
   const prev = findAdjacentDate(cur, -1);
   if (prev) updateDate(parseDate(prev));
   else showMessage('已经是最早一日');
 };
 if (nextBtn) nextBtn.onclick = () => {
   ensureAvailableDateStrsReady();
-  const cur  = currentDateEl.textContent.trim();
+  const cur  = requestedDateStr || loadedDateStr || currentDateEl.textContent.trim();
   const next = findAdjacentDate(cur, +1);
   if (next) updateDate(parseDate(next));
   else showMessage('已经是最新一日');
@@ -473,10 +357,11 @@ const closeCalBtn  = document.getElementById('close-calendar');
 const jumpLatestBtn= document.getElementById('jump-latest');
 
 if (openCalBtn && calendarPopup) {
-  openCalBtn.onclick = () => calendarPopup.classList.toggle('hidden');
+  openCalBtn.onclick = () => { const open = calendarPopup.classList.contains('hidden'); closeAllPanelsExtended(); if (open) calendarPopup.classList.remove('hidden'); };
 }
 if (datePicker) {
   datePicker.onchange = () => {
+    if (!validDateStr(datePicker.value)) { datePicker.value = loadedDateStr || ''; return; }
     const [yyyy, mm, dd] = datePicker.value.split('-');
     const selected = new Date(Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd)));
     if (latestDate && selected > latestDate) {
@@ -489,47 +374,26 @@ if (datePicker) {
   };
 }
 if (todayBtn) {
-  todayBtn.onclick = () => {
-    const today = new Date();
-    const selected = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
-    if (latestDate && selected > latestDate) {
-      showMessage('当日暂未更新');
-      updateDate(latestDate);
-    } else {
-      updateDate(selected);
-    }
-    calendarPopup?.classList.add('hidden');
-  };
+  todayBtn.onclick = () => { if (latestDate) updateDate(latestDate); calendarPopup?.classList.add('hidden'); };
 }
 if (closeCalBtn && calendarPopup) {
   closeCalBtn.onclick = () => calendarPopup.classList.add('hidden');
 }
-if (jumpLatestBtn) {
-  jumpLatestBtn.onclick = () => {
-    if (latestDate) {
-      updateDate(latestDate);   // 直接跳到服务器最新那天
-    } else {
-      // 兜底：如果还没拉到 latest，就用“今天”
-      const today = new Date();
-      const d = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
-      updateDate(d);
-    }
-  };
-}
+if (jumpLatestBtn) jumpLatestBtn.onclick = () => { if (latestDate) updateDate(latestDate); };
 
 /* ===================== 更新面板（打开/关闭） ===================== */
-const bellButton        = document.querySelector('.icon-group .icon:nth-child(3)');
+const bellButton        = document.getElementById('btn-updates');
 const updatePanel       = document.getElementById('update-panel');
 const closeUpdatePanel  = document.getElementById('close-update-panel');
 const updateList        = document.getElementById('update-list');
 
 // ℹ️ 信息按钮
-const infoIcon    = document.querySelector('.icon-group .icon:nth-child(4)');
+const infoIcon    = document.getElementById('btn-info');
 const infoPanel   = document.getElementById('info-panel');
 const closeInfoBtn= document.getElementById('close-info-panel');
 
 // 🌐 经纬度搜索按钮与面板
-const globeIcon   = document.querySelector('.icon-group .icon:nth-child(2)');
+const globeIcon   = document.getElementById('btn-geo');
 const geoPanel    = document.getElementById('geo-panel');
 const closeGeoBtn = document.getElementById('close-geo-panel');
 const geoInput    = document.getElementById('geo-input');
@@ -608,7 +472,7 @@ if (closeGeoBtn){
 (() => {
   // === 外部配置（可选） ===
   // 预览页：在引入本文件前写 <script>window.TrenchConfig={autoShow:true}</script>
-  const CFG = Object.assign({ autoShow: false }, window.TrenchConfig || {});
+  const CFG = Object.assign({ autoShow: new URLSearchParams(location.search).get('autoShow') === '1' }, window.TrenchConfig || {});
 
   // === 配置 ===
   const CHUNK_URLS = [
@@ -936,7 +800,7 @@ if (closeGeoBtn){
 })();
 
 /* ===================== Ruler 运行时状态与工具 ===================== */
-const rulerIcon      = document.querySelector('.sidebar-section.middle .icon-group .icon:nth-child(2)'); // 📏
+const rulerIcon      = document.getElementById('btn-ruler'); // 📏
 const rulerPanel     = document.getElementById('ruler-panel');          // 你已有的面板
 const closeRulerBtn  = document.getElementById('close-ruler-panel');    // 面板右上角 ✕
 const rulerDistEl    = document.getElementById('ruler-distance');       // 距离数值
@@ -1120,7 +984,7 @@ if (closeRulerBtn){
 
 /* ===================== ✏️ 绘图工具 ===================== */
 /* 绑定元素 */
-const drawIcon        = document.querySelector('.sidebar-section.middle .icon-group .icon:nth-child(3)'); // ✏️
+const drawIcon        = document.getElementById('btn-draw'); // ✏️
 const drawPanel       = document.getElementById('draw-panel');
 const closeDrawBtn    = document.getElementById('close-draw-panel');
 const drawUndoBtn     = document.getElementById('draw-undo');
@@ -1392,6 +1256,7 @@ function disableDraw(){
   if (!drawActive) return;
   drawActive = false;
   drawing = false;
+  map.dragging.enable();
   uninstallDrawCursor();
   discardTemp();
   map.getContainer().style.cursor = '';
@@ -1945,6 +1810,10 @@ if (updateList) {
     const div = document.createElement('div');
     div.className = 'update-item';
     div.innerHTML = `${item.date}：${item.summary}`;
+    div.tabIndex = 0;
+    div.setAttribute('role', 'button');
+    div.querySelectorAll('a[target="_blank"]').forEach(a => { a.rel = 'noopener noreferrer'; a.addEventListener('click', e => e.stopPropagation()); });
+    div.addEventListener('keydown', e => { if (e.target === div && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); div.click(); } });
     makePressable(div); // ← 按压效果
     div.onclick = () => {
       const [yyyy, mm, dd] = item.date.split('-');
@@ -2011,7 +1880,7 @@ function syncSelectedToList(){
 
 /* ===================== 按压效果：缩小 + 黑色外框 ===================== */
 function makePressable(el){
-  if (!el) return;
+  if (!el || el.classList.contains('button-pressable')) return;
   el.classList.add('button-pressable');
   // 指针按下/抬起
   el.addEventListener('pointerdown', () => el.classList.add('is-pressed'));
@@ -2136,6 +2005,7 @@ const toThsKm2 = v => (v / 1_000_000 / 1000);          // m² → 千平方公�
 const fmtThs   = v => `${toThsKm2(v).toFixed(3)} ths. km²`;
 const fmtPct   = v => `${(v * 100).toFixed(2)}%`;
 const fmtDelta = v => {
+  if (!Number.isFinite(v)) return '—';
   const km2 = (v / 1_000_000).toFixed(1);               // km²
   return (v === 0) ? '±0.0 km²' : (v > 0 ? `+${km2} km²` : `${km2} km²`);
 };
@@ -2183,7 +2053,11 @@ function addRow(wrap, labelText, color, curVal, pct, delta){
 }
 
 // —— 主渲染：把 “总暂时被占” 也用 addRow —— //
+let infoRequest = 0;
 async function renderInfoPanel(dateStr){
+  const requestId = ++infoRequest;
+  const panelContent = document.getElementById('info-content');
+  if (panelContent) panelContent.textContent = '加载中…';
   const curUrl  = `data/frontline-${dateStr}.json`;
   const prevStr = getPrevAvailable(dateStr);
   const prevUrl = prevStr ? `data/frontline-${prevStr}.json` : null;
@@ -2192,16 +2066,17 @@ async function renderInfoPanel(dateStr){
   try{
     const r = await fetch(curUrl); if (!r.ok) throw 0;
     cur = await r.json();
-  }catch{ cur = { type:'FeatureCollection', features:[] }; }
+  }catch{ if (requestId === infoRequest && panelContent) panelContent.textContent = '无法读取当日统计'; return; }
 
   if (prevUrl){
     try{
       const r2 = await fetch(prevUrl); if (!r2.ok) throw 0;
       prev = await r2.json();
-    }catch{ prev = { type:'FeatureCollection', features:[] }; }
+    }catch{ prev = null; }
   }else{
-    prev = { type:'FeatureCollection', features:[] };
+    prev = null;
   }
+  if (requestId !== infoRequest || dateStr !== loadedDateStr) return;
 
   const curSum  = sumAreasByType(cur);
   const prevSum = sumAreasByType(prev);
@@ -2231,10 +2106,10 @@ async function renderInfoPanel(dateStr){
   const pctLib     = L / denomLib;
 
   // 变化量
-  const dA = A - A_prev;
-  const dB = B - B_prev;
-  const dT = T - (A_prev + B_prev);
-  const dL = L - L_prev;
+  const dA = prev ? A - A_prev : NaN;
+  const dB = prev ? B - B_prev : NaN;
+  const dT = prev ? T - (A_prev + B_prev) : NaN;
+  const dL = prev ? L - L_prev : NaN;
 
   // 渲染
   const wrap = document.getElementById('info-content');
@@ -2256,25 +2131,6 @@ async function renderInfoPanel(dateStr){
   addRow(wrap, LBL_LIB,    C_LIB,    L, pctLib,   dL);
   addRow(wrap, LBL_TOTAL,  C_TOTAL,  T, pctTotal, dT);   // 样式统一
 }
-
-/* ========== 当日期变化时，若信息面板是打开的则刷新 ========== */
-const __oldUpdateDate = updateDate;
-updateDate = function(date){
-  __oldUpdateDate(date);
-
-  const dateStr = currentDateEl?.textContent?.trim();
-
-  // 如果当前日期就是服务器声明的“最新日期”，则认为用户已经“看到最新”，记一笔并关掉小红点
-  if (dateStr && serverLatestStr && dateStr === serverLatestStr) {
-    safeSetLatestSeen(serverLatestStr);
-    setUpdateBadge(false);
-  }
-
-  // 信息面板开着的话，顺便刷新一下统计
-  if (infoPanel && !infoPanel.classList.contains('hidden')){
-    if (dateStr) renderInfoPanel(dateStr);
-  }
-};
 
 /* ===================== 右键 / 长按：在该点放置定位标记并显示坐标 ===================== */
 
@@ -2369,11 +2225,11 @@ map.getContainer().addEventListener('contextmenu', (ev) => {
 }, { passive: false });
 
 // —— 移动端：长按 —— //
-//let __lpTimer = null;
-//let __lpLatLng = null;
+let __lpTimer = null;
+let __lpLatLng = null;
 
 map.on('touchstart', (e) => {
-  if (drawActive) return; // 绘图时禁用长按生成坐标
+  if (drawActive || rulerActive) return; // 绘图或测量时禁用长按
   const touch = e.originalEvent.touches[0];
   if (!touch) return;
   __lpLatLng = map.mouseEventToLatLng(touch);
@@ -2387,7 +2243,7 @@ map.on('touchstart', (e) => {
 map.on('touchmove', (e) => {
   const touch = e.originalEvent.touches[0];
   if (!touch) return;
-  __lpLatLng = map.mouseEventToLatLng(touch); // 跟随手指刷新候选点
+  clearTimeout(__lpTimer); __lpTimer = null; __lpLatLng = null; // 拖动地图不是长按
 });
 
 map.on('touchend touchcancel', () => {
@@ -2404,13 +2260,6 @@ map.on('click', (e) => {
     window.geoMarker = null;
   }
 });
-
-// 关闭 Leaflet 双击放大
-map.doubleClickZoom.disable();
-
-// 双击创建 map notes
-map.off('click', onMapClickCreateMapNote);
-map.on('dblclick', onMapDblClickCreateMapNote);
 
 // ★ 一次性创建右键编辑条
 const _fmtBar = document.createElement('div');
@@ -2581,389 +2430,5 @@ function applyUnderline(){ document.execCommand('underline'); }
   });
 })();
 
-async function onMapClickCreateMapNote(e) {
-  // 1) 不要干扰你现有工具
-  if (rulerActive) return;
-  if (drawActive) return;
-
-  // 2) 如果点到 UI（面板、按钮、popup），别触发新增
-  const t = e.originalEvent?.target;
-  if (t && (t.closest?.('.panel') || t.closest?.('.leaflet-popup') || t.closest?.('.icon-group'))) {
-    return;
-  }
-
-  // 3) 这里用最粗暴的 prompt；你之后可以换成自定义 modal
-  const title = prompt("新增 Map Note：标题（必填）");
-  if (!title || !title.trim()) return;
-
-  const body = prompt("正文（可选）") || "";
-  const link_url = prompt("链接 URL（可选）") || "";
-  const link_text = link_url ? (prompt("链接文字（可选）") || "") : "";
-
-  const payload = {
-    lat: e.latlng.lat,
-    lng: e.latlng.lng,
-    title: title.trim(),
-    body,
-    link_url,
-    link_text
-  };
-
-  let res;
-  try {
-    res = await fetch(`${MAP_NOTES_API}/api/notes`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      cache: "no-store",
-      body: JSON.stringify(payload)
-    });
-  } catch (err) {
-    alert("提交失败：网络错误");
-    return;
-  }
-
-  if (!res.ok) {
-    const txt = await res.text().catch(() => "");
-    alert(`提交失败：HTTP ${res.status}\n${txt}`);
-    return;
-  }
-
-  const created = await res.json().catch(() => null);
-  if (!created || !created.id) {
-    alert("提交失败：返回数据不正确");
-    return;
-  }
-
-  // 只在内存保存 edit_token
-  if (created.edit_token) noteEditTokens.set(created.id, created.edit_token);
-
-  // 本地显示一个 pending note（你也可以不显示，等审核）
-  addPendingNoteMarker({
-    id: created.id,
-    status: "pending",
-    ...payload
-  });
-}
-
-function addPendingNoteMarker(n) {
-  const mk = L.circleMarker([n.lat, n.lng], {
-      pane: 'mapNotePane',
-      renderer: mapNoteSvgRenderer,
-      radius: 10,
-      stroke: true,      // 必须开启 stroke，CSS 才能扩充热区
-      weight: 0,         // JS 不画边框，交给 CSS 的 box-shadow
-      fillColor: '#ffff00', 
-      fillOpacity: 1,
-      interactive: true,
-      className: 'map-note-dot' // 关键类名
-  }).addTo(notesLayer);
-
-  mk.bindPopup(renderPendingPopupHTML(n), NOTE_POPUP_OPTS);
-  mk.openPopup();
-}
-
-function renderPendingPopupHTML(n) {
-  const esc = (s) => String(s ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-
-  const canEdit = noteEditTokens.has(n.id);
-
-  return `
-    <div class="note-popup">
-      <div style="font-weight:700;margin-bottom:6px">${esc(n.title)}</div>
-      <div style="opacity:.75;margin-bottom:6px">状态：pending（待审核）</div>
-      ${n.body ? `<pre class="note-body" style="opacity:.95;margin:6px 0 0;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;">${esc(n.body)}</pre>` : ""}
-      ${(n.link_url) ? `<div style="margin-top:6px"><a href="${esc(n.link_url)}" target="_blank" rel="noopener">${esc(n.link_text || n.link_url)}</a></div>` : ""}
-      ${canEdit ? `<button data-note-edit="${esc(n.id)}" style="margin-top:10px">Edit</button>` : ""}
-    </div>
-  `;
-}
-
-document.addEventListener("click", async (ev) => {
-  const btn = ev.target?.closest?.("button[data-note-edit]");
-  if (!btn) return;
-
-  const id = btn.getAttribute("data-note-edit");
-  const token = noteEditTokens.get(id);
-  if (!token) return;
-
-  // 简易：只改 title/body/link
-  const title = prompt("修改标题（必填）");
-  if (!title || !title.trim()) return;
-  const body = prompt("修改正文（可选）") || "";
-  const link_url = prompt("修改链接 URL（可选）") || "";
-  const link_text = link_url ? (prompt("修改链接文字（可选）") || "") : "";
-
-  const patch = { title: title.trim(), body, link_url, link_text };
-
-  let res;
-  try {
-    res = await fetch(`${MAP_NOTES_API}/api/notes/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Edit-Token": token
-      },
-      cache: "no-store",
-      body: JSON.stringify(patch)
-    });
-  } catch {
-    alert("编辑失败：网络错误");
-    return;
-  }
-
-  if (!res.ok) {
-    const txt = await res.text().catch(() => "");
-    alert(`编辑失败：HTTP ${res.status}\n${txt}`);
-    return;
-  }
-
-  alert("已更新（仍需审核）");
-});
-
-/* ===================== Map Note Modal UI（替代 prompt） ===================== */
-let _mapNoteModalEl = null;
-let _mapNoteModalState = { latlng: null, submitting: false };
-
-function ensureMapNoteModal(){
-  if (_mapNoteModalEl) return _mapNoteModalEl;
-
-  const el = document.createElement('div');
-  el.id = 'mapnote-modal';
-  el.className = 'mn hidden';
-  el.innerHTML = `
-    <div class="mn__backdrop" data-mn-close="1"></div>
-    <div class="mn__card" role="dialog" aria-modal="true" aria-label="Add Map Note">
-      <div class="mn__header">
-        <div class="mn__title">Add Map Note</div>
-        <button class="mn__x" type="button" data-mn-close="1" aria-label="Close">×</button>
-      </div>
-
-      <form class="mn__form" id="mn-form">
-        <label class="mn__label">
-          <span>Title <b style="color:#ef4444">*</b></span>
-          <input id="mn-title" class="mn__input" maxlength="120" placeholder="必填：一句话概括" required />
-        </label>
-
-        <label class="mn__label">
-          <span>Body</span>
-          <textarea id="mn-body" class="mn__textarea" rows="4" maxlength="2000" placeholder="可选：补充说明…"></textarea>
-        </label>
-
-        <div class="mn__grid">
-          <label class="mn__label">
-            <span>Link URL</span>
-            <input id="mn-link-url" class="mn__input" maxlength="500" placeholder="https://…" />
-          </label>
-          <label class="mn__label">
-            <span>Link Text</span>
-            <input id="mn-link-text" class="mn__input" maxlength="120" placeholder="可选：链接显示文字" />
-          </label>
-        </div>
-
-        <div class="mn__hint" id="mn-hint"></div>
-
-        <div class="mn__actions">
-          <button class="mn__btn mn__btn--ghost" type="button" data-mn-close="1">Cancel</button>
-          <button class="mn__btn mn__btn--primary" id="mn-submit" type="submit">Submit</button>
-        </div>
-      </form>
-    </div>
-  `;
-  document.body.appendChild(el);
-  _mapNoteModalEl = el;
-
-  // 样式
-  const css = document.createElement('style');
-  css.textContent = `
-    .mn.hidden{display:none}
-    .mn{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center}
-    .mn__backdrop{position:absolute;inset:0;background:rgba(0,0,0,.45);backdrop-filter: blur(2px)}
-    .mn__card{position:relative;width:min(560px,92vw);border-radius:16px;background:rgba(17,23,34,.92);
-      color:#e8edf5;box-shadow:0 18px 60px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.08);overflow:hidden}
-    .mn__header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
-    .mn__title{font:700 16px/1.2 ui-sans-serif,system-ui,Segoe UI,Roboto,Arial}
-    .mn__x{width:32px;height:32px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#e8edf5;
-      font-size:20px;cursor:pointer}
-    .mn__form{padding:14px 16px 16px}
-    .mn__label{display:block;margin-bottom:10px;font:600 12px/1.2 ui-sans-serif,system-ui}
-    .mn__label span{display:block;margin-bottom:6px;opacity:.9}
-    .mn__input,.mn__textarea{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid rgba(255,255,255,.12);
-      background:rgba(0,0,0,.25);color:#e8edf5;padding:10px 12px;outline:none}
-    .mn__textarea{resize:vertical;min-height:88px}
-    .mn__input:focus,.mn__textarea:focus{border-color:rgba(255,255,255,.3)}
-    .mn__grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-    @media (max-width:520px){ .mn__grid{grid-template-columns:1fr} }
-    .mn__hint{min-height:18px;margin:6px 2px 10px;font:500 12px/1.2 ui-sans-serif,system-ui;color:#fbbf24}
-    .mn__hint.ok{color:#34d399}
-    .mn__hint.err{color:#fb7185}
-    .mn__actions{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}
-    .mn__btn{border-radius:12px;padding:10px 14px;border:1px solid rgba(255,255,255,.12);cursor:pointer;
-      font:700 13px/1 ui-sans-serif,system-ui}
-    .mn__btn--ghost{background:transparent;color:#e8edf5}
-    .mn__btn--primary{background:rgba(59,130,246,.9);color:white;border-color:rgba(59,130,246,.2)}
-    .mn__btn[disabled]{opacity:.6;cursor:not-allowed}
-  `;
-  document.head.appendChild(css);
-
-  // 关闭逻辑（点遮罩/点 X/Cancel）
-  el.addEventListener('click', (ev) => {
-    const t = ev.target;
-    if (t && t.getAttribute && t.getAttribute('data-mn-close') === '1') {
-      closeMapNoteModal();
-    }
-  });
-
-  // Esc 关闭
-  document.addEventListener('keydown', (ev) => {
-    if (!_mapNoteModalEl || _mapNoteModalEl.classList.contains('hidden')) return;
-    if (ev.key === 'Escape') closeMapNoteModal();
-  });
-
-  // 提交逻辑
-  const form = el.querySelector('#mn-form');
-  form.addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    if (_mapNoteModalState.submitting) return;
-
-    const titleEl = el.querySelector('#mn-title');
-    const bodyEl  = el.querySelector('#mn-body');
-    const urlEl   = el.querySelector('#mn-link-url');
-    const textEl  = el.querySelector('#mn-link-text');
-    const hintEl  = el.querySelector('#mn-hint');
-    const submit  = el.querySelector('#mn-submit');
-
-    const title = (titleEl.value || '').trim();
-    const body = bodyEl.value ?? "";
-    const link_url  = (urlEl.value || '').trim();
-    const link_text = (textEl.value || '').trim();
-
-    if (!title) {
-      hintEl.textContent = 'Title 为必填。';
-      hintEl.className = 'mn__hint err';
-      titleEl.focus();
-      return;
-    }
-    if (link_url && !/^https?:\/\//i.test(link_url)) {
-      hintEl.textContent = 'Link URL 需要以 http:// 或 https:// 开头。';
-      hintEl.className = 'mn__hint err';
-      urlEl.focus();
-      return;
-    }
-
-    // 提交
-    _mapNoteModalState.submitting = true;
-    submit.disabled = true;
-    submit.textContent = 'Submitting…';
-    hintEl.textContent = '';
-    hintEl.className = 'mn__hint';
-
-    const latlng = _mapNoteModalState.latlng;
-    const payload = {
-      lat: latlng.lat,
-      lng: latlng.lng,
-      title,
-      body,
-      link_url,
-      link_text: link_url ? (link_text || '') : ''
-    };
-
-    let res;
-    try {
-      res = await fetch(`${MAP_NOTES_API}/api/notes`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        cache: "no-store",
-        body: JSON.stringify(payload)
-      });
-    } catch (err) {
-      console.error("[MapNote] fetch failed:", err);
-      hintEl.textContent = '提交失败：网络错误：' + (err?.message || String(err));
-      hintEl.className = 'mn__hint err';
-      submit.disabled = false;
-      submit.textContent = 'Submit';
-      _mapNoteModalState.submitting = false;
-      return;
-    }
-    if (!res.ok) {
-      const txt = await res.text().catch(() => "");
-      hintEl.textContent = `提交失败：HTTP ${res.status} ${txt ? ('· ' + txt.slice(0,120)) : ''}`;
-      hintEl.className = 'mn__hint err';
-      submit.disabled = false;
-      submit.textContent = 'Submit';
-      _mapNoteModalState.submitting = false;
-      return;
-    }
-
-    const created = await res.json().catch(() => null);
-    if (!created || !created.id) {
-      hintEl.textContent = '提交失败：返回数据不正确';
-      hintEl.className = 'mn__hint err';
-      submit.disabled = false;
-      submit.textContent = 'Submit';
-      _mapNoteModalState.submitting = false;
-      return;
-    }
-
-    // edit_token 仍然只放内存
-    if (created.edit_token) noteEditTokens.set(created.id, created.edit_token);
-
-    // 本地显示 pending
-    addPendingNoteMarker({
-      id: created.id,
-      status: "pending",
-      ...payload
-    });
-
-    hintEl.textContent = '已提交（pending）。';
-    hintEl.className = 'mn__hint ok';
-
-    closeMapNoteModal();
-  });
-
-  return el;
-}
-
-function openMapNoteModal(latlng){
-  const el = ensureMapNoteModal();
-  _mapNoteModalState.latlng = latlng;
-  _mapNoteModalState.submitting = false;
-
-  // reset
-  el.querySelector('#mn-title').value = '';
-  el.querySelector('#mn-body').value = '';
-  el.querySelector('#mn-link-url').value = '';
-  el.querySelector('#mn-link-text').value = '';
-  const hintEl = el.querySelector('#mn-hint');
-  hintEl.textContent = '';
-  hintEl.className = 'mn__hint';
-  const submit = el.querySelector('#mn-submit');
-  submit.disabled = false;
-  submit.textContent = 'Submit';
-
-  el.classList.remove('hidden');
-  setTimeout(() => el.querySelector('#mn-title')?.focus(), 0);
-}
-
-function closeMapNoteModal(){
-  if (!_mapNoteModalEl) return;
-  _mapNoteModalEl.classList.add('hidden');
-}
-
-/* ===================== dblclick 创建 Map Note（替代 click） ===================== */
-async function onMapDblClickCreateMapNote(e) {
-  // 1) 不要干扰你现有工具
-  if (rulerActive) return;
-  if (drawActive) return;
-
-  // 2) 如果点到 UI（面板、按钮、popup），别触发新增
-  const t = e.originalEvent?.target;
-  if (t && (t.closest?.('.panel') || t.closest?.('.leaflet-popup') || t.closest?.('.icon-group'))) {
-    return;
-  }
-
-  // 3) 打开更好的输入界面
-  openMapNoteModal(e.latlng);
-}
+// Initialize after all declarations and handlers.
+loadAvailableDates().catch(err => { console.error(err); showMessage('地图初始化失败'); });

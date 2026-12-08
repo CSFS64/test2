@@ -340,6 +340,12 @@
       border-right:0;
     }
   }
+@media screen {
+:root{--bg:#e9edf3;--panel:#ffffffaa;--line:#ffffffaa;--text:#18202c;--muted:#465365;--link:#145db0;--visited:#6946a5}
+body{background:radial-gradient(ellipse at 12% 10%,#c2d6e8 0,transparent 45%),radial-gradient(ellipse at 90% 80%,#cad4ef,transparent 48%),#e8edf4;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+.top,.leftInner{background:#ffffffa8;border:1px solid #fff9;border-radius:24px;box-shadow:0 16px 36px #24364c13,inset 0 1px 1px #fff;backdrop-filter:blur(15px) saturate(150%)}.top{margin:12px;padding:12px 18px}.brand{text-shadow:none}.leftInner{padding:16px}.btn,.langToggle{background:#ffffff8c;border:1px solid #fff9;border-radius:999px;box-shadow:0 2px 9px #18202c13,inset 0 1px 1px #fff;text-shadow:none}.btn:hover{background:#fff}.btn:active{transform:scale(.96);background:#e6ebf4;box-shadow:none}.searchRow input{min-width:0;border:1px solid #ffffffaa;border-radius:999px;background:#ffffffa0;box-shadow:none}.btn:focus-visible,.searchRow input:focus-visible{outline:2px solid #3291ff;outline-offset:2px}.scrollPane{height:calc(100dvh - 130px)}.doc{border-radius:16px}
+@media(max-width:760px){.wrap,.left,.right{display:block;width:100%;padding:0}.leftInner{margin-bottom:12px}.scrollPane{height:auto;overflow:visible;padding:0}.doc{padding:clamp(20px,6vw,96px)}}
+}
 </style>
 </head>
 
@@ -817,5 +823,6 @@
 })();
 </script>
 
+<script type="module" src="assets/glass-loader.js"></script>
 </body>
 </html>

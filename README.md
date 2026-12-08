@@ -1,1 +1,15 @@
-# test2
+# Kalyna Battle Map
+
+Static Leaflet map. History and GeoJSON remain in `data/`.
+
+## Develop
+- `npm install`
+- `npm run build:glass` builds the optional WebGL enhancement into `assets/glass-bundle.js`.
+- `npm run check` checks syntax and date index.
+- Serve the repository root through a local HTTP server (e.g. `python -m http.server 8000`).
+
+CSS glass is the first-paint and no-WebGL fallback. The WebGL adapter uses the original upstream GlassLayer, engine and DOM snapshot from bilalgursen/liquid-glass, pinned to 868fd3a1a9a08cc51ad6b99545fc81614a2ce131; see glass/vendor/LICENSE. Native Leaflet, native inputs and existing handlers are preserved. Only the local drawing annotation is retained; public Map Note and its admin page are removed. The separate external Worker is not part of this repository.
+
+When adding a historical snapshot, run `npm run update:dates` and commit `data/available-dates.json` alongside it. Existing latest.json semantics remain unchanged.
+
+Do not merge to main until browser testing of map navigation, drawing, mobile layout, embedding, export and WebGL fallback is complete.

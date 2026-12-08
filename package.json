@@ -1,0 +1,17 @@
+{
+  "name": "kalyna-battle-map",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:glass": "esbuild glass/adapter.tsx --bundle --format=esm --target=es2020 --minify --outfile=assets/glass-bundle.js",
+    "check": "node --check main.js && node --check assets/glass-loader.js && node scripts/update-dates.mjs --check",
+    "update:dates": "node scripts/update-dates.mjs"
+  },
+  "dependencies": {
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
