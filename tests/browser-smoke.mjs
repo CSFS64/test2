@@ -27,6 +27,7 @@ const errors=[];
 try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   page.on('pageerror',e=>{errors.push(e.message);console.error('Browser pageerror:',e.message)});
+  page.on('console',m=>{if(m.type()==='warning'||m.text().includes('Using CSS glass fallback'))console.log('Browser:',m.text())});
   await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin===url)return route.continue();
@@ -38,9 +39,15 @@ try{
   await page.goto(url+'/?embed=1');
   assert.equal(await page.evaluate(()=>typeof window.mgrs?.forward),'function','local MGRS library must load');
   await page.waitForFunction(()=>/^\d{4}-\d{2}-\d{2}$/.test(document.querySelector('#current-date').textContent),{},{timeout:30000});
+  await page.waitForFunction(()=>typeof window.kalynaPopupMotion==='function',{},{timeout:15000});
   await page.locator('#open-calendar').click();
-  await page.waitForFunction(()=>document.querySelector('#calendar-popup').hasAttribute('data-glass-ready'),{},{timeout:15000});
-  assert.equal(await page.locator('#calendar-popup').evaluate(el=>getComputedStyle(el).overflowY),'clip');
+  await page.waitForFunction(()=>document.querySelector('#calendar-popup').dataset.motion==='open',{},{timeout:15000});
+  const popupFailure=await page.locator('#calendar-popup').getAttribute('data-popup-failure');
+  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-mode'),'grow','upstream native grow must be used: '+popupFailure);
+  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-rendered'),'true','native canvas must have drawn');
+  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-settled'),'open');
+  assert.equal(await page.locator('#calendar-popup > canvas').count(),1);
+  assert.equal(await page.locator('#calendar-popup').evaluate(el=>getComputedStyle(el).overflowY),'visible');
   assert.equal(await page.locator('#calendar-popup').evaluate(el=>{el.scrollTop=100;el.scrollLeft=100;return el.scrollTop+el.scrollLeft}),0);
   assert.equal(await page.locator('.cal-day').count(),42);
   assert.equal(await page.locator('input[type=date]').count(),0);
@@ -57,18 +64,29 @@ try{
     const ids=['geo-panel','update-panel','info-panel','basemap-panel','ruler-panel','draw-panel','calendar-popup'];
     window.motionTrace=[];
     const sample=()=>window.motionTrace.push(ids.filter(id=>getComputedStyle(document.getElementById(id)).display!=='none'));
+    window.panelPhases=[];
+    window.addEventListener('kalyna-panel-phase',e=>{
+      sample();
+      window.panelPhases.push({...e.detail,visible:window.motionTrace.at(-1)});
+    });
     window.motionObserver=new MutationObserver(sample);
     for(const id of ids)window.motionObserver.observe(document.getElementById(id),{attributes:true,attributeFilter:['class','data-motion']});
     sample();
   });
   await page.locator('#btn-geo').click();
   await page.waitForFunction(()=>document.getElementById('geo-panel').dataset.motion==='open');
-  await page.evaluate(()=>document.getElementById('btn-updates').click());
-  await page.waitForFunction(()=>document.getElementById('geo-panel').dataset.motion==='closing');
-  assert.equal(await page.locator('#update-panel').isVisible(),false);
-  assert.equal(await page.locator('#geo-panel').isVisible(),true);
+  // Read phase and both rendered boxes in one browser task, immediately after requesting a switch.
+  // Separate Playwright round trips can straddle a real spring's completion.
+  const initialSwitch=await page.evaluate(()=>{
+    const old=document.getElementById('geo-panel'),next=document.getElementById('update-panel');
+    document.getElementById('btn-updates').click();
+    return {oldPhase:old.dataset.motion,oldVisible:getComputedStyle(old).display!=='none',nextVisible:getComputedStyle(next).display!=='none'};
+  });
+  assert.deepEqual(initialSwitch,{oldPhase:'closing',oldVisible:true,nextVisible:false});
   await page.waitForFunction(()=>document.getElementById('update-panel').dataset.motion==='open');
+  assert.equal(await page.locator('#geo-panel').getAttribute('data-popup-exit'),'grow-settled','the old native spring must actually finish before switching');
   assert.equal(await page.locator('#geo-panel').isVisible(),false);
+  assert.equal(await page.locator('#update-panel').getAttribute('data-popup-mode'),'grow');
   // While one panel is closing, the last requested destination wins.
   await page.evaluate(()=>{
     document.getElementById('btn-geo').click();
@@ -78,7 +96,12 @@ try{
   await page.waitForFunction(()=>document.getElementById('basemap-panel').dataset.motion==='open');
   assert.equal(await page.locator('#geo-panel').isVisible(),false);
   assert.equal(await page.locator('#info-panel').isVisible(),false);
-  assert.ok(await page.evaluate(()=>{window.motionObserver.disconnect();return window.motionTrace.every(v=>v.length<=1)}));
+  const trace=await page.evaluate(()=>{window.motionObserver.disconnect();return {samples:window.motionTrace,phases:window.panelPhases}});
+  assert.ok(trace.samples.every(v=>v.length<=1),'panels must never overlap: '+JSON.stringify(trace.samples));
+  const oldClosed=trace.phases.findIndex(e=>e.id==='geo-panel'&&e.phase==='closed');
+  const nextOpening=trace.phases.findIndex(e=>e.id==='update-panel'&&e.phase==='opening');
+  assert.ok(oldClosed>=0&&nextOpening>oldClosed,'serial close/open order: '+JSON.stringify(trace.phases));
+  console.log('Native grow and serial switching verified');
   await page.locator('#btn-basemap').click();
   await page.waitForFunction(()=>document.getElementById('basemap-panel').dataset.motion==='closed');
   await page.locator('#btn-updates').click();
@@ -110,7 +133,9 @@ try{
   assert.equal(await page.locator('#geo-input').inputValue(),'');
   await page.waitForFunction(()=>!document.getElementById('geo-input').hasAttribute('aria-invalid'));
   await page.locator('#btn-draw').click();
-  assert.equal(await page.locator('#draw-panel').evaluate(el=>getComputedStyle(el).overflowY),'clip');
+  await page.waitForFunction(()=>document.querySelector('#draw-panel').dataset.motion==='open');
+  assert.equal(await page.locator('#draw-panel').getAttribute('data-popup-mode'),'grow');
+  assert.equal(await page.locator('#draw-panel').evaluate(el=>getComputedStyle(el).overflowY),'visible');
   assert.equal(await page.locator('#draw-panel .panel-scroll').count(),1);
   await page.locator('.draw-tool[data-tool=line]').click();assert.equal(await page.locator('.draw-tool[data-tool=line]').getAttribute('aria-checked'),'true');
   await page.locator('#draw-colors button').nth(3).click();assert.equal(await page.locator('#draw-colors button').nth(3).getAttribute('aria-checked'),'true');

@@ -729,3 +729,21 @@ button[aria-busy=true]{opacity:.55;cursor:progress}
 :is(#calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel)[data-motion].hidden{display:none!important}
 [data-motion=opening],[data-motion=closing]{pointer-events:none!important;will-change:scale,translate,opacity}
 #sidebar .icon::before,#open-calendar::after{transition:opacity 245ms cubic-bezier(.2,.7,.2,1),transform 320ms cubic-bezier(.16,1.22,.3,1)}
+
+/* V9: upstream GlassPopup grow. The actual panel remains at its final dimensions;
+   the kit draws a growing outline and reveals/clips the live content within it. */
+.popup-live-content{display:flex;flex-direction:column;gap:inherit;flex:1 1 auto;min-height:0;min-width:0;max-width:100%}
+.popup-live-content>.calendar-header,.popup-live-content>.update-header,.popup-live-content>.panel-header{flex-shrink:0}
+.map-page [data-popup-native][data-glass-popup]:not([data-glass-off]){
+ background:transparent!important;border-color:transparent!important;box-shadow:none!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;overflow:visible!important;
+}
+.map-page [data-popup-native]>canvas{opacity:1!important;pointer-events:none!important}
+.map-page [data-popup-native][data-motion=open]>.popup-live-content{opacity:1!important;clip-path:none!important;filter:none!important;scale:1!important;translate:none!important}
+/* The tool rail stays usable throughout: original grow normally hides its trigger label.
+   Here the buttons are persistent map controls, not labels inside a temporary menu. */
+.map-page [data-popup-anchor][data-glass-anchor]>:not(canvas){opacity:1!important;filter:none!important;animation:none!important;scale:1!important;translate:none!important}
+.map-page #sidebar [data-popup-anchor]::before,.map-page #open-calendar[data-popup-anchor]::after{transition:opacity 180ms ease}
+.map-page [data-popup-anchor]>canvas{opacity:.38!important;pointer-events:none!important}
+[data-popup-native][data-glass-off]{overflow:clip!important}
+[data-popup-native][data-glass-off]>.popup-live-content{opacity:1!important;clip-path:none!important;filter:none!important}

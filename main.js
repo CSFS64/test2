@@ -2423,6 +2423,11 @@ loadAvailableDates().catch(err => { console.error(err); showMessage('地图初�
     while(header.nextSibling)body.appendChild(header.nextSibling);
     panel.appendChild(body);
   }
+  for(const id of ['calendar-popup','update-panel','info-panel','geo-panel','ruler-panel','draw-panel','basemap-panel']){
+    const panel=document.getElementById(id);if(!panel)continue;
+    const live=document.createElement('div');live.className='popup-live-content';live.dataset.glassList='';
+    while(panel.firstChild)live.appendChild(panel.firstChild);panel.appendChild(live);
+  }
   const dock=document.getElementById('sidebar');
   if(dock){const body=document.createElement('div');body.className='dock-scroll';while(dock.firstChild)body.appendChild(dock.firstChild);dock.appendChild(body);}
 })();
@@ -2547,6 +2552,7 @@ const panelMotion=(()=>{
     s.panel.dataset.motion=phase;
     s.panel.inert=phase!=='open';
     s.button.setAttribute('aria-expanded',String(phase==='opening'||phase==='open'));
+    window.dispatchEvent(new CustomEvent('kalyna-panel-phase',{detail:{id:s.panel.id,phase}}));
   };
   for(const s of specs){
     s.panel.classList.add('hidden');setState(s,'closed');
@@ -2566,29 +2572,18 @@ const panelMotion=(()=>{
   }
   async function bubble(s,opening){
     const p=s.panel;
-    if(reduced.matches||typeof p.animate!=='function')return;
-    const r=p.getBoundingClientRect(),b=s.button.getBoundingClientRect();
-    if(!r.width||!r.height)return;
-    const x=b.left+b.width/2-r.left-r.width/2;
-    const y=b.top+b.height/2-r.top-r.height/2;
-    const sx=Math.max(.12,Math.min(.34,b.width/r.width));
-    const sy=Math.max(.12,Math.min(.34,b.height/r.height));
-    const tr=f=>(x*f)+'px '+(y*f)+'px';
-    const tiny={translate:tr(1),scale:sx+' '+sy,opacity:0,borderRadius:'50%'};
-    const full={translate:'0px 0px',scale:'1 1',opacity:1,borderRadius:getComputedStyle(p).borderRadius};
-    const openingFrames=[
-      {...tiny,offset:0,easing:'cubic-bezier(.16,.82,.28,1)'},
-      {translate:tr(.19),scale:'.83 .87',opacity:.94,borderRadius:'34px',offset:.42,easing:'cubic-bezier(.2,.72,.26,1)'},
-      {translate:tr(-.012),scale:'1.025 1.035',opacity:1,offset:.72,easing:'ease-out'},
-      {translate:'0px 0px',scale:'.998 1.002',opacity:1,offset:.9,easing:'ease-out'},
-      {...full,offset:1}
-    ];
-    const closingFrames=[
-      {...full,offset:0,easing:'cubic-bezier(.4,0,.65,1)'},
-      {translate:tr(.12),scale:'.95 .93',opacity:.95,offset:.36,easing:'cubic-bezier(.35,.05,.75,.4)'},
-      {...tiny,offset:1}
-    ];
-    const animation=p.animate(opening?openingFrames:closingFrames,{duration:opening?420:245,fill:'both'});
+    if(reduced.matches)return;
+    // An early click can land before the deferred glass bundle has initialized.
+    if(opening&&typeof window.kalynaPopupMotion!=='function')await new Promise(resolve=>{
+      const ready=()=>{clearTimeout(timer);window.removeEventListener('kalyna-popup-ready',ready);resolve()};
+      const timer=setTimeout(ready,1200);window.addEventListener('kalyna-popup-ready',ready,{once:true});
+    });
+    // The upstream renderer signals its own spring's end. No scaling of the real panel.
+    if(typeof window.kalynaPopupMotion==='function'&&await window.kalynaPopupMotion(s.button,p,opening))return;
+    if(typeof window.kalynaPopupMotion!=='function')p.dataset.popupFailure='glass bundle not ready';
+    if(typeof p.animate!=='function')return;
+    p.dataset.popupMode='fallback';
+    const animation=p.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],{duration:opening?140:120,easing:'ease-out',fill:'both'});
     try{await animation.finished}catch{}finally{animation.cancel()}
   }
   async function drain(){
@@ -2604,6 +2599,7 @@ const panelMotion=(()=>{
           await bubble(old,false);
           old.onClose();
           old.panel.classList.add('hidden');setState(old,'closed');
+          window.kalynaPopupRelease?.();
           current=null;
           continue;
         }
@@ -2620,7 +2616,7 @@ const panelMotion=(()=>{
     }catch(error){
       console.error('Panel motion:',error);
       if(current){current.onClose();current.panel.classList.add('hidden');setState(current,'closed');}
-      current=wanted=null;
+      window.kalynaPopupRelease?.();current=wanted=null;
     }finally{
       running=false;
       if(current!==wanted)void drain();
