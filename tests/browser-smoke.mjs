@@ -78,7 +78,8 @@ try{
   await page.locator('#open-calendar').click();
   const r=await page.locator('#calendar-popup').boundingBox();assert.ok(r.x>=0&&r.x+r.width<=376&&r.y>=0&&r.y+r.height<=813);
   await page.close();
-  const mobile=await browser.newPage({...devices['iPhone 13']});
+  const {defaultBrowserType,...mobileOptions}=devices['iPhone 13'];
+  const mobile=await browser.newPage(mobileOptions);
   mobile.on('pageerror',e=>{errors.push(e.message);console.error('Mobile pageerror:',e.message)});
   await mobile.route('**/*',async route=>{
     const u=new URL(route.request().url());if(u.origin===url)return route.continue();
@@ -87,7 +88,7 @@ try{
     return route.fulfill({status:200,body:''});
   });
   await mobile.goto(url+'/?embed=1');
-  await mobile.waitForFunction(()=>/^\\d{4}-\\d{2}-\\d{2}$/.test(document.querySelector('#current-date').textContent),{},{timeout:30000});
+  await mobile.waitForFunction(()=>/^\d{4}-\d{2}-\d{2}$/.test(document.querySelector('#current-date').textContent),{},{timeout:30000});
   const checkBounds=async(sel)=>{const r=await mobile.locator(sel).boundingBox(),v=mobile.viewportSize();assert.ok(r&&r.x>=-1&&r.y>=-1&&r.x+r.width<=v.width+1&&r.y+r.height<=v.height+1,sel+' out of viewport '+JSON.stringify(r));};
   for(const sel of ['.logo-bar','.control-panel','#sidebar'])await checkBounds(sel);
   assert.equal(await mobile.locator('#sidebar .dock-label:visible').count(),7);
