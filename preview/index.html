@@ -11,7 +11,7 @@
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
 
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
   
   <script>
     (function () {
@@ -93,8 +93,16 @@
       <strong>历史日期</strong>
       <button id="close-calendar" class="close-btn" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
-    <input type="date" id="date-picker" aria-label="历史日期" />
-    <button id="today-button">最新更新</button>
+    <input type="hidden" id="date-picker" />
+    <div class="calendar-nav">
+      <button type="button" id="cal-prev" aria-label="上一个月" class="glass-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <button type="button" id="cal-month-label" aria-expanded="false" aria-controls="cal-months"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+      <button type="button" id="cal-next" aria-label="下一个月" class="glass-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+    <div id="cal-months" class="cal-months hidden" aria-label="选择有记录的月份"></div>
+    <div id="cal-week" class="cal-week" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+    <div id="cal-grid" class="cal-grid" role="group" aria-label="可用历史日期"></div>
+    <div class="cal-footer"><span><i></i> 有地图记录</span><button id="today-button" type="button">最新更新 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
   </div>
 
   <!-- 每日更新面板 -->
@@ -162,8 +170,8 @@
     </div>
   
     <div class="draw-toolbar">
-      <span class="field-label">工具</span>
-      <div class="tool-row draw-tool-row">
+      <div class="draw-field-head"><span class="field-label">工具</span><span id="draw-tool-name">画笔</span></div>
+      <div class="tool-row draw-tool-row" role="radiogroup" aria-label="绘图工具" data-liquid-segment data-glass-host>
         <button class="draw-tool" data-tool="pen"   title="画笔" aria-label="画笔"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20H4v-4Z"/></svg></button>
         <button class="draw-tool" data-tool="note" title="批注" aria-label="批注"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13l-4 4H4V4Zm4 5h8m-8 4h6"/></svg></button>
         <button class="draw-tool" data-tool="erase" title="橡皮（左键点击删除）" aria-label="橡皮（左键点击删除）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 14 9-10 7 7-9 10H7l-3-4v-3Zm6-6 7 7"/></svg></button>
@@ -173,16 +181,16 @@
         <button class="draw-tool" data-tool="circle" title="圆形" aria-label="圆形"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg></button>
       </div>
   
-      <span class="field-label">颜色</span>
+      <div class="draw-field-head"><span class="field-label">颜色</span><span id="draw-color-name">#FF1A1A</span></div>
       <div class="tool-row">
-        <div class="draw-color-palette" id="draw-colors">
+        <div class="draw-color-palette" id="draw-colors" role="radiogroup" aria-label="画笔颜色" data-liquid-segment data-glass-host>
           <!-- 由 JS 注入颜色块 -->
         </div>
       </div>
   
       <div class="tool-row weight-row">
         <label class="field-label" for="draw-weight">粗细</label>
-        <input id="draw-weight" aria-label="画笔粗细" type="range" min="1" max="12" value="3" />
+        <div class="liquid-range" id="draw-range-host"><div class="range-track" aria-hidden="true"><span class="range-fill"></span></div><div class="range-lens" aria-hidden="true"></div><input id="draw-weight" aria-label="画笔粗细" type="range" min="1" max="12" value="3" /></div>
         <span id="draw-weight-val">3</span>
       </div>
     </div>
@@ -201,10 +209,10 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/mgrs@1.0.0/dist/mgrs.min.js"></script>
+  <script src="assets/mgrs.js?v=1"></script>
   <script src="https://unpkg.com/leaflet-image/leaflet-image.js"></script>
 
-  <script src="main.js?v=3"></script>
-  <script type="module" src="assets/glass-loader.js?v=3"></script>
+  <script src="main.js?v=4"></script>
+  <script type="module" src="assets/glass-loader.js?v=4"></script>
 </body>
 </html>

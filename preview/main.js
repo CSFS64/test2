@@ -251,7 +251,7 @@ async function loadAvailableDates() {
   latestDate = parseDate(serverLatestStr);
   availableDateStrs = [...new Set([...candidates, serverLatestStr])].filter(d => d <= serverLatestStr).sort();
   availableDates = availableDateStrs.map(parseDate);
-  datePicker.min = availableDateStrs[0]; datePicker.max = serverLatestStr;
+  datePicker.dataset.min = availableDateStrs[0]; datePicker.dataset.max = serverLatestStr;
   const seen = safeGetLatestSeen();
   const initial = validDateStr(seen) && availableDateStrs.includes(seen) && seen < serverLatestStr ? seen : serverLatestStr;
   setUpdateBadge(initial !== serverLatestStr);
@@ -266,15 +266,17 @@ async function updateDate(date) {
   requestedDateStr = formatted;
   currentDateEl.setAttribute('aria-busy','true');
   syncDateControls();
+  setSelectedUpdateItem(formatted,false);
   const ok = await loadDataForDate(formatted);
   if (id !== dateRequest) return false;
   requestedDateStr = null;
   currentDateEl.removeAttribute('aria-busy');
-  if (!ok) { if (datePicker) datePicker.value = loadedDateStr || ''; syncDateControls(); return false; }
+  if (!ok) { if (datePicker) datePicker.value = loadedDateStr || ''; setSelectedUpdateItem(loadedDateStr,false); syncDateControls(); return false; }
   loadedDateStr = formatted;
   if (currentDateEl) currentDateEl.textContent = formatted;
   if (datePicker) datePicker.value = formatted;
-  setSelectedUpdateItem(formatted);
+  setSelectedUpdateItem(formatted,false);
+  if (!calendarPopup.classList.contains('hidden')) renderCalendar();
   syncDateControls();
   if (formatted === serverLatestStr) { safeSetLatestSeen(formatted); setUpdateBadge(false); }
   if (infoPanel && !infoPanel.classList.contains('hidden')) renderInfoPanel(formatted);
@@ -349,22 +351,64 @@ function syncDateControls(){
 syncDateControls();
 
 if (openCalBtn && calendarPopup) {
-  openCalBtn.onclick = () => { const open = calendarPopup.classList.contains('hidden'); closeAllPanelsExtended(); if (open) calendarPopup.classList.remove('hidden'); };
+  openCalBtn.onclick = () => { const open = calendarPopup.classList.contains('hidden'); closeAllPanelsExtended(); if (open) { calendarPopup.classList.remove('hidden'); openCalendarView(); } };
 }
-if (datePicker) {
-  datePicker.onchange = () => {
-    if (!validDateStr(datePicker.value)) { datePicker.value = loadedDateStr || ''; return; }
-    const [yyyy, mm, dd] = datePicker.value.split('-');
-    const selected = new Date(Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd)));
-    if (latestDate && selected > latestDate) {
-      showMessage('当日暂未更新');
-      updateDate(latestDate);
-    } else {
-      updateDate(selected);
-    }
-    calendarPopup?.classList.add('hidden');
-  };
+// Custom calendar: UTC only, fixed 6-week layout, enabled dates come from the existing index.
+let calendarMonth = '';
+let calendarMonths = [];
+const calGrid=document.getElementById('cal-grid');
+const calMonths=document.getElementById('cal-months');
+const calLabel=document.getElementById('cal-month-label');
+const calPrev=document.getElementById('cal-prev'),calNext=document.getElementById('cal-next');
+function setMonthMenu(open){
+  calMonths.classList.toggle('hidden',!open);calGrid.classList.toggle('hidden',open);
+  document.getElementById('cal-week').classList.toggle('hidden',open);calLabel.setAttribute('aria-expanded',String(open));
 }
+function openCalendarView(){
+  calendarMonths=[...new Set(availableDateStrs.map(d=>d.slice(0,7)))];
+  const preferred=(requestedDateStr||loadedDateStr||serverLatestStr||'').slice(0,7);
+  calendarMonth=calendarMonths.includes(preferred)?preferred:calendarMonths.at(-1)||'';
+  setMonthMenu(false);renderCalendar();
+}
+function renderCalendar(){
+  if(!calendarMonth)return;
+  const [year,month]=calendarMonth.split('-').map(Number);
+  const idx=calendarMonths.indexOf(calendarMonth);
+  calPrev.disabled=idx<=0;calNext.disabled=idx>=calendarMonths.length-1;
+  calLabel.firstElementChild.textContent=year+' 年 '+month+' 月';
+  const dates=new Set(availableDateStrs),first=new Date(Date.UTC(year,month-1,1)),start=(first.getUTCDay()+6)%7;
+  const selected=requestedDateStr||loadedDateStr;
+  const frag=document.createDocumentFragment();
+  for(let i=0;i<42;i++){
+    const date=new Date(Date.UTC(year,month-1,1+i-start)),key=formatDate(date);
+    const day=document.createElement('button');day.type='button';day.className='cal-day';
+    day.textContent=String(date.getUTCDate());day.dataset.date=key;day.setAttribute('aria-label',key);
+    const same=date.getUTCMonth()===month-1,enabled=same&&dates.has(key);
+    day.disabled=!enabled;day.classList.toggle('outside',!same);day.classList.toggle('available',enabled);
+    day.setAttribute('aria-pressed',String(key===selected&&enabled));
+    if(enabled)day.onclick=()=>{calendarPopup.classList.add('hidden');openCalBtn.focus({preventScroll:true});updateDate(parseDate(key));};
+    frag.appendChild(day);
+  }
+  calGrid.replaceChildren(frag);
+  const mf=document.createDocumentFragment();
+  for(const key of calendarMonths.slice().reverse()){
+    const btn=document.createElement('button');btn.type='button';btn.className='cal-month-option';btn.textContent=key.replace('-',' 年 ')+' 月';
+    btn.setAttribute('aria-pressed',String(key===calendarMonth));
+    btn.onclick=()=>{calendarMonth=key;setMonthMenu(false);renderCalendar();calLabel.focus({preventScroll:true});};mf.appendChild(btn);
+  }
+  calMonths.replaceChildren(mf);
+}
+function stepCalendarMonth(n){
+  const next=calendarMonths[calendarMonths.indexOf(calendarMonth)+n];
+  if(next){calendarMonth=next;setMonthMenu(false);renderCalendar();}
+}
+calPrev.onclick=()=>stepCalendarMonth(-1);calNext.onclick=()=>stepCalendarMonth(1);
+calLabel.onclick=()=>setMonthMenu(calMonths.classList.contains('hidden'));
+calGrid.addEventListener('keydown',e=>{
+  const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];if(!step)return;
+  const buttons=[...calGrid.children],i=buttons.indexOf(document.activeElement);if(i<0)return;
+  e.preventDefault();for(let n=i+step;n>=0&&n<buttons.length;n+=Math.sign(step)){if(!buttons[n].disabled){buttons[n].focus();break;}}
+});
 if (todayBtn) {
   todayBtn.onclick = () => { if (latestDate) updateDate(latestDate); calendarPopup?.classList.add('hidden'); };
 }
@@ -1164,10 +1208,11 @@ if (drawColorsWrap) {
     const sw = document.createElement('button');
     sw.type = 'button'; sw.title = '颜色 '+c; sw.setAttribute('aria-label','颜色 '+c); sw.setAttribute('aria-pressed',String(i === 0));
     sw.className = 'draw-color' + (i === 0 ? ' selected' : '');
-    sw.style.background = c;
+    const chip=document.createElement('span');chip.className='color-chip';chip.style.background=c;sw.appendChild(chip);
     sw.dataset.color = c;
     sw.onclick = () => {
       drawColor = c;
+      document.getElementById('draw-color-name').textContent=c.toUpperCase();
       [...drawColorsWrap.children].forEach(el => { el.classList.toggle('selected',el===sw); el.setAttribute('aria-pressed',String(el===sw)); });
       sw.classList.add('selected');
       // 更新进行中的临时图层颜色
@@ -1185,6 +1230,8 @@ if (drawWeightInput && drawWeightVal) {
   drawWeightInput.addEventListener('input', () => {
     drawWeight = +drawWeightInput.value || 3;
     drawWeightVal.textContent = String(drawWeight);
+    const host=document.getElementById('draw-range-host');
+    if(host&&!host.dataset.springReady)host.style.setProperty('--fraction',String((drawWeight-1)/11));
     if (tempLayer && tempLayer.setStyle) tempLayer.setStyle({ weight: drawWeight });
     if (freehand && freehand.setStyle)  freehand.setStyle({ weight: drawWeight });
   });
@@ -1195,6 +1242,8 @@ document.querySelectorAll('#draw-panel .draw-tool').forEach(btn => {
   btn.addEventListener('click', () => {
     const m = btn.dataset.tool;
     drawMode = m;
+    document.getElementById('draw-tool-name').textContent=btn.getAttribute('aria-label')?.split('（')[0]||m;
+    exitNoteEdit();
     // 视觉选中
     document.querySelectorAll('#draw-panel .draw-tool').forEach(b => { b.classList.toggle('selected',b===btn); b.setAttribute('aria-pressed',String(b===btn)); });
     // 切换工具时清除正在绘制的临时层
@@ -1813,7 +1862,7 @@ if (updateList) {
     div.setAttribute('role', 'button');
     div.querySelectorAll('a[target="_blank"]').forEach(a => { a.rel = 'noopener noreferrer'; a.addEventListener('click', e => e.stopPropagation()); });
     div.addEventListener('keydown', e => { if (e.target === div && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); div.click(); } });
-    makePressable(div); // ← 按压效果
+    // The list uses one moving selection surface, never scale individual rows.
     div.onclick = () => {
       const [yyyy, mm, dd] = item.date.split('-');
       const date = new Date(Date.UTC(Number(yyyy), Number(mm) - 1, Number(dd)));
@@ -1826,25 +1875,23 @@ if (updateList) {
 }
 
 /* ===================== 永久选中高亮（列表内） ===================== */
-function setSelectedUpdateItem(dateStr){
-  const list=document.getElementById('update-list');
-  if(!list)return;
-  let first=null;
-  list.querySelectorAll('.update-item').forEach(item=>{
-    const selected=item.dataset.date===dateStr;
-    item.classList.toggle('selected',selected);
-    item.setAttribute('aria-current',selected?'date':'false');
-    if(selected&&!first)first=item;
-  });
-  if(first&&list.getClientRects().length)scrollItemIntoView(list,first);
+function setSelectedUpdateItem(dateStr, scroll=true){
+  const list=document.getElementById('update-list');if(!list)return;
+  const old=list.querySelector('.update-item.selected');
+  const next=dateStr?[...list.querySelectorAll('.update-item')].find(el=>el.dataset.date===dateStr):null;
+  if(old&&old!==next){old.classList.remove('selected');old.setAttribute('aria-current','false');}
+  if(next&&old!==next){next.classList.add('selected');next.setAttribute('aria-current','date');}
+  let lens=list.querySelector('.update-lens');
+  if(!lens){lens=document.createElement('div');lens.className='update-lens';lens.setAttribute('aria-hidden','true');list.prepend(lens);}
+  if(!next||!list.getClientRects().length){lens.classList.remove('visible');return;}
+  const a=list.getBoundingClientRect(),r=next.getBoundingClientRect();
+  const y=r.top-a.top+list.scrollTop;
+  lens.style.height=r.height+'px';lens.style.transform='translate3d(0,'+y+'px,0)';
+  lens.classList.add('visible');
+  if(scroll&&(r.top<a.top||r.bottom>a.bottom))list.scrollTo({top:Math.max(0,y-(list.clientHeight-r.height)/2),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }
-function scrollItemIntoView(list,target){
-  const a=list.getBoundingClientRect(),b=target.getBoundingClientRect();
-  if(b.top<a.top||b.bottom>a.bottom)list.scrollTo({top:Math.max(0,list.scrollTop+b.top-a.top-(list.clientHeight-b.height)/2),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
-}
-
 function syncSelectedToList(){
-  const dateStr = currentDateEl?.textContent?.trim();
+  const dateStr = requestedDateStr || loadedDateStr;
   if (dateStr) setSelectedUpdateItem(dateStr);
 }
 
@@ -2458,4 +2505,28 @@ loadAvailableDates().catch(err => { console.error(err); showMessage('地图初�
     el.addEventListener('focus',()=>show(el));el.addEventListener('blur',hide);el.addEventListener('click',hide);
   });
   window.addEventListener('resize',hide,{passive:true});
+})();
+
+// Native keyboard radio behavior and persistent visual highlight nodes for upstream GlassLens.
+(() => {
+  for(const group of document.querySelectorAll('[data-liquid-segment]')){
+    const items=[...group.querySelectorAll('button')];
+    const sync=()=>{
+      for(const item of items){
+        const on=item.classList.contains('selected');item.setAttribute('role','radio');item.setAttribute('aria-checked',String(on));item.tabIndex=on?0:-1;
+        let lens=item.querySelector('[data-glass-highlight]');
+        if(on&&!lens){lens=document.createElement('span');lens.dataset.glassHighlight='';lens.setAttribute('aria-hidden','true');item.prepend(lens);}
+        if(!on&&lens)lens.remove();
+      }
+    };
+    sync();group.addEventListener('click',sync);
+    group.addEventListener('keydown',e=>{
+      const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];
+      if(d===undefined&&e.key!=='Home'&&e.key!=='End')return;
+      const i=items.indexOf(document.activeElement);if(i<0)return;e.preventDefault();
+      const next=items[e.key==='Home'?0:e.key==='End'?items.length-1:(i+d+items.length)%items.length];next.click();next.focus();
+    });
+  }
+  const list=document.getElementById('update-list');
+  if(list)new ResizeObserver(()=>{if(!updatePanel.classList.contains('hidden'))setSelectedUpdateItem(requestedDateStr||loadedDateStr,false);}).observe(list);
 })();
