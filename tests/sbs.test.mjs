@@ -15,8 +15,8 @@ test('SBS snapshots are dated, sourced and explicitly historical',()=>{
   assert.equal(png.readUInt32BE(16),128);assert.equal(png.readUInt32BE(20),96);
 });
 
-import {utcDate,beijingClock,availableMonths,shiftDay,rangeFor,selectRecords,aggregate,exportCsv} from '../assets/sbs/archive-utils.js';
-test('date range uses UTC calendar and includes both endpoints',()=>{
+import {utcDate,reportDate,beijingClock,availableMonths,shiftDay,rangeFor,selectRecords,aggregate,exportCsv} from '../assets/sbs/archive-utils.js';
+test('date arithmetic includes both endpoints',()=>{
   assert.equal(utcDate(new Date('2026-12-08T22:01:00Z')),'2026-12-08');
   assert.equal(shiftDay('2026-03-01',-1),'2026-02-28');
   assert.deepEqual(rangeFor('last30','2026-12-08'),{from:'2026-11-09',to:'2026-12-08'});
@@ -40,7 +40,7 @@ test('validate public aggregate date, totals and revision deduplication',()=>{
  r.data.totalTargetsHit=4;assert.throws(()=>normalizeReport(r,'daily',now),/mismatch/);
 });
 
-test('Beijing clock crosses midnight independently of UTC report dates; month ranges are inclusive',()=>{
+test('Beijing clock crosses midnight independently of report dates; month ranges are inclusive',()=>{
   const now=new Date('2026-12-08T16:02:03Z');
   assert.equal(beijingClock(now),'2026-12-09 00:02:03');
   assert.equal(utcDate(now),'2026-12-08');
@@ -48,4 +48,25 @@ test('Beijing clock crosses midnight independently of UTC report dates; month ra
   assert.deepEqual(rangeFor('month:2026-11','2026-12-08'),{from:'2026-11-01',to:'2026-11-30'});
   assert.deepEqual(rangeFor('month:2024-02','2026-12-08'),{from:'2024-02-01',to:'2024-02-29'});
   assert.deepEqual(availableMonths([{date:'2026-10-02'},{date:'2026-10-03'},{date:'2027-01-01'}],'2026-12-08'),['2026-12','2026-11','2026-10']);
+});
+
+test('Kyiv calendar handles winter and summer midnight and year boundaries',()=>{
+  for(const [instant,expected] of [
+    ['2026-12-08T21:59:59Z','2026-12-08'],
+    ['2026-12-08T22:00:00Z','2026-12-09'],
+    ['2026-12-08T22:47:39Z','2026-12-09'],
+    ['2026-07-08T20:59:59Z','2026-07-08'],
+    ['2026-07-08T21:00:00Z','2026-07-09'],
+    ['2026-12-31T22:00:00Z','2027-01-01']
+  ])assert.equal(reportDate(new Date(instant)),expected);
+  assert.equal(rangeFor('yesterday',reportDate(new Date('2026-12-08T22:47:39Z'))).from,'2026-12-08');
+});
+test('date-label regression from Dec 8 response, without changing UTC timestamps',()=>{
+  const now=new Date('2026-12-08T22:48:17Z');
+  const make=(kind,date)=>({success:true,data:{subdivision:{division_id:'0'},period:{periodType:kind},startDate:date+'T00:00:00.000Z',endDate:date+'T23:59:59.999Z',lastUpdated:'2026-12-08T22:46:46.569Z',totalTargetsHit:0,totalTargetsDestroyed:0,totalPersonnelCasualties:0,personnel:{killed:0,wounded:0},flights:{strike:0,recon:0},targetsByType:Array.from({length:43},(_,i)=>({targetClassId:i+1,hit:0,destroyed:0}))}});
+  const r=normalizeReport(make('daily','2026-12-09'),'daily',now);
+  assert.equal(r.date,'2026-12-09');
+  assert.equal(r.sourceUpdatedAt,'2026-12-08T22:46:46.569Z');
+  assert.equal(normalizeReport(make('prev_day','2026-12-08'),'prev_day',now).date,'2026-12-08');
+  assert.throws(()=>normalizeReport(make('daily','2026-12-08'),'daily',now),/expected 2026-12-09, received 2026-12-08/);
 });

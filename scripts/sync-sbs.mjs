@@ -1,17 +1,18 @@
 import {readFile,writeFile,rename} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
-import {shiftDay,validCount,validDate} from '../assets/sbs/archive-utils.js';
+import {shiftDay,validCount,validDate,reportDate} from '../assets/sbs/archive-utils.js';
 export const source='https://sbs-group.army/en/subdivision/usf_grouping/?period=daily';
 const base='https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/';
 export const endpoints={daily:base+'68fa98652f31834f2e051459',prev_day:base+'68b4852e792cdf918400daf1'};
 const check=(condition,message)=>{if(!condition)throw Error(message)};
 export function normalizeReport(response,kind,now=new Date()){
-  const d=response?.data,today=now.toISOString().slice(0,10);
+  const d=response?.data,today=reportDate(now);
   check(response?.success===true&&d&&String(d.subdivision?.division_id)==='0','Unexpected grouping');
   check(d.period?.periodType===kind,'Unexpected period');
   const date=String(d.startDate||'').slice(0,10);
   check(validDate(date)&&d.startDate===date+'T00:00:00.000Z'&&d.endDate===date+'T23:59:59.999Z','Invalid UTC bounds');
-  check(date===(kind==='daily'?today:shiftDay(today,-1)),'Stale or unexpected report date');
+  const expected=kind==='daily'?today:shiftDay(today,-1);
+  check(date===expected,'Stale or unexpected report date: expected '+expected+', received '+date+' (Europe/Kyiv)');
   const updated=new Date(d.lastUpdated);
   check(d.lastUpdated&&Number.isFinite(+updated)&&+updated<=+now+300000&&+updated>=+now-8*3600000,'Missing, stale or future timestamp');
   const summary={hit:d.totalTargetsHit,destroyed:d.totalTargetsDestroyed,personnel:d.totalPersonnelCasualties,killed:d.personnel?.killed,wounded:d.personnel?.wounded,strike:d.flights?.strike,recon:d.flights?.recon};
