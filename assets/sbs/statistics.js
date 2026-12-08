@@ -1,4 +1,5 @@
-// SBS public-report archive. No private endpoints, live combat feed, or map overlays.
+// SBS published statistical archive. No private endpoints or live combat feed.
+import {kyivDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-utils.js';
 (() => {
   const panel=document.getElementById('info-panel'),territory=document.getElementById('info-content'),sbs=document.getElementById('sbs-content'),report=document.getElementById('sbs-report'),scope=document.getElementById('sbs-scope');
   if(!panel||!territory||!sbs||!report||!scope)return;
@@ -22,7 +23,7 @@
   const create=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
   const fmt=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('zh-CN'):'—';
   const link=(label,url)=>{const a=create('a','sbs-report-link',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
-  let chosen='all',archive=null,request=null,selectedDate=null,active=false;
+  let chosen='all',archive=null,request=null,active=false,period='latest',customFrom=kyivDate(),customTo=kyivDate();
   const buttons=new Map();
   for(const [id,name,icon] of units){
     const button=create('button','sbs-unit',undefined);button.type='button';button.dataset.unit=id;button.setAttribute('aria-label',name);button.setAttribute('aria-pressed',String(id==='all'));
@@ -30,31 +31,65 @@
     if(icon!==null)graphic.style.backgroundPosition=(-(icon%4)*32)+'px '+(-Math.floor(icon/4)*32)+'px';
     graphic.setAttribute('aria-hidden','true');
     button.append(graphic,create('span','sbs-unit-name',name));scope.append(button);buttons.set(id,button);
-    button.addEventListener('click',()=>{chosen=id;selectedDate=null;for(const [k,b] of buttons)b.setAttribute('aria-pressed',String(k===id));render();});
+    button.addEventListener('click',()=>{chosen=id;for(const [k,b] of buttons)b.setAttribute('aria-pressed',String(k===id));render();});
   }
   const cell=(label,n)=>{const el=create('div','sbs-metric');el.append(create('strong','',fmt(n)),create('span','',label));return el};
+  function download(name,content,type){
+    const url=URL.createObjectURL(new Blob([content],{type})),a=create('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
   function render(){
     report.replaceChildren();
     const unit=units.find(u=>u[0]===chosen);
     const records=(archive?.records||[]).filter(r=>r.scope===chosen).sort((a,b)=>b.date.localeCompare(a.date));
-    if(!records.length){
+    const today=kyivDate();
+    const select=create('select','sbs-period');select.setAttribute('aria-label','统计日期范围');
+    for(const [id,label] of [['latest','最新档案'],['today','今天'],['yesterday','前一天'],['last30','过去30天'],['custom','自定义时间段']]){
+      const o=create('option','',label);o.value=id;o.selected=id===period;select.append(o);
+    }
+    select.addEventListener('change',()=>{period=select.value;render();});
+    report.append(select);
+    if(period==='custom'){
+      const dates=create('div','sbs-custom-dates');
+      for(const [key,label,value] of [['from','开始日期',customFrom],['to','结束日期',customTo]]){
+        const wrap=create('label','',label),input=create('input');input.type='date';input.value=value;input.max=today;
+        input.setAttribute('aria-label',label);input.addEventListener('change',()=>{if(key==='from')customFrom=input.value;else customTo=input.value;render();});
+        wrap.append(input);dates.append(wrap);
+      }
+      report.append(dates);
+    }
+    const {from,to}=rangeFor(period,today,customFrom,customTo,records[0]?.date);
+    const selection=selectRecords(records,chosen,from,to);
+    if(!selection.valid||to>today){report.append(create('p','sbs-empty','请选择有效日期范围，结束日期不能晚于今天。'));return}
+    if(!selection.records.length){
       const empty=create('div','sbs-empty');
-      empty.append(create('strong','',unit[1]),create('p','',request&&!archive?'正在读取本地档案…':'尚无已核验的本地历史档案。可查看官方报告。'),link(chosen==='1-cus'?'查看官网单位目录':'查看官方报告',origin+unit[3]));
+      empty.append(create('strong','',unit[1]),create('p','',request&&!archive?'正在读取本地档案…':'尚无已核验的本地历史档案。该时间段没有记录，不代表数值为零。'),link(chosen==='1-cus'?'查看官网单位目录':'查看官方报告',origin+unit[3]));
       report.append(empty);return;
     }
-    const record=records.find(r=>r.id===selectedDate)||records[0];selectedDate=record.id;
-    const select=create('select','sbs-period');select.setAttribute('aria-label','选择历史报告');
-    records.forEach(r=>{const option=create('option','',r.date+' · '+(r.status==='snapshot'?'日统计快照':'历史报告'));option.value=r.id;option.selected=r.id===record.id;select.append(option)});
-    select.addEventListener('change',()=>{selectedDate=select.value;render();});
-    report.append(select);
-    const meta=create('div','sbs-meta');meta.append(create('span','','页面显示日期：'+record.date),create('span','','来源最后更新：'+(record.sourceUpdatedAt||'未提供')),create('span','','档案导入：'+record.importedDate));
-    if(record.status==='snapshot')meta.append(create('span','sbs-status','历史快照，非今日实时或最终结算数据'));
+    const found=selection.records,partial=found.length<selection.days||found.some(r=>r.status!=='final');
+    const result=aggregate(found);
+    const meta=create('div','sbs-meta');
+    meta.append(create('span','','统计日期：'+(from===to?from:from+' 至 '+to)),create('span','','日期口径：Europe/Kyiv'),create('span','','档案覆盖：'+found.length+' / '+selection.days+' 天'));
+    const updates=found.map(r=>r.sourceUpdatedAt).filter(Boolean).sort();
+    meta.append(create('span','','来源最后更新：'+(updates.at(-1)||'未提供')));
+    const imports=found.map(r=>r.importedAt||r.importedDate).filter(Boolean).sort();
+    meta.append(create('span','','档案导入：'+(imports.at(-1)||'未提供')));
+    if(partial)meta.append(create('span','sbs-status','仅汇总现有记录；包含缺失日期或历史快照，非今日实时或最终结算数据'));
     report.append(meta);
-    const top=create('div','sbs-metrics sbs-two');top.append(cell('命中目标',record.summary.hit),cell('其中摧毁',record.summary.destroyed));
-    const bottom=create('div','sbs-metrics sbs-three');bottom.append(cell('人员伤亡',record.summary.personnel),cell('其中死亡',record.summary.killed),cell('其中受伤',record.summary.wounded));report.append(top,bottom);
-    const table=create('table','sbs-table');const head=create('thead');const hr=create('tr');
+    const top=create('div','sbs-metrics sbs-two');top.append(cell('命中目标',result.summary.hit),cell('其中摧毁',result.summary.destroyed));
+    const bottom=create('div','sbs-metrics sbs-three');bottom.append(cell('人员伤亡',result.summary.personnel),cell('其中死亡',result.summary.killed),cell('其中受伤',result.summary.wounded));report.append(top,bottom);
+    const exports=create('div','sbs-export');
+    for(const format of ['CSV','JSON']){
+      const button=create('button','', '导出 '+format);button.type='button';
+      button.addEventListener('click',()=>{
+        const name='sbs-'+chosen+'-'+from+'_'+to;
+        if(format==='CSV')download(name+'.csv',exportCsv(found,labels,archive.source),'text/csv;charset=utf-8');
+        else download(name+'.json',JSON.stringify({schema:1,source:archive.source,from,to,coverage:{days:selection.days,records:found.length},records:found},null,2),'application/json');
+      });exports.append(button);
+    }
+    report.append(exports);
+    const table=create('table','sbs-table'),head=create('thead'),hr=create('tr');
     for(const label of ['类别','命中','其中摧毁'])hr.append(create('th','',label));head.append(hr);table.append(head);
-    const tbody=create('tbody');for(const row of record.rows){if(!labels[row[0]])continue;const tr=create('tr');tr.append(create('th','',labels[row[0]]),create('td','',fmt(row[1])),create('td','',fmt(row[2])));tbody.append(tr)}table.append(tbody);report.append(table,link('查看统计来源',archive.source));
+    const tbody=create('tbody');for(const row of result.rows){if(!labels[row[0]])continue;const tr=create('tr');tr.append(create('th','',labels[row[0]]),create('td','',fmt(row[1])),create('td','',fmt(row[2])));tbody.append(tr)}table.append(tbody);report.append(table,link('查看统计来源',archive.source));
   }
   async function load(){
     if(archive||request)return;
@@ -64,7 +99,7 @@
   }
   const tabs=[...panel.querySelectorAll('[data-stats-view]')];
   for(const tab of tabs)tab.addEventListener('click',()=>{
-    active=tab.dataset.statsView==='sbs';tabs.forEach(t=>t.classList.toggle('selected',t===tab));
+    active=tab.dataset.statsView==='sbs';tabs.forEach(t=>{const on=t===tab;t.classList.toggle('selected',on);t.setAttribute('aria-checked',String(on));t.tabIndex=on?0:-1;});
     territory.classList.toggle('hidden',active);sbs.classList.toggle('hidden',!active);
     if(active){render();void load();}
     panel.dispatchEvent(new Event('glass-measure'));

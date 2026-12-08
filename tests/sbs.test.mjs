@@ -14,3 +14,18 @@ test('SBS snapshots are dated, sourced and explicitly historical',()=>{
   const png=read('assets/sbs/unit-icons.png');
   assert.equal(png.readUInt32BE(16),128);assert.equal(png.readUInt32BE(20),96);
 });
+
+import {kyivDate,shiftDay,rangeFor,selectRecords,aggregate,exportCsv} from '../assets/sbs/archive-utils.js';
+test('date range uses Kyiv calendar and includes both endpoints',()=>{
+  assert.equal(kyivDate(new Date('2026-12-08T22:01:00Z')),'2026-12-09');
+  assert.equal(shiftDay('2026-03-01',-1),'2026-02-28');
+  assert.deepEqual(rangeFor('last30','2026-12-08'),{from:'2026-11-09',to:'2026-12-08'});
+  assert.equal(selectRecords([],'all','2026-02-30','2026-03-01').valid,false);
+});
+test('same-day revisions do not double-count; missing dates and unknown values stay missing',()=>{
+  const make=(date,hit,status='snapshot',rev='2026-12-08')=>({scope:'all',date,status,importedDate:rev,summary:{hit,destroyed:0,personnel:0,killed:0,wounded:0},rows:[['personnel',0,0],['unknown',null,null]]});
+  const sel=selectRecords([make('2026-11-28',3),make('2026-11-28',5,'final'),make('2026-11-30',2)],'all','2026-11-28','2026-11-30');
+  assert.equal(sel.days,3);assert.equal(sel.records.length,2);
+  const a=aggregate(sel.records);assert.equal(a.summary.hit,7);assert.deepEqual(a.rows.find(r=>r[0]==='unknown'),['unknown',null,null]);
+  const csv=exportCsv(sel.records,{},'https://example.com');assert.ok(csv.startsWith('\ufeff'));assert.ok(csv.includes('"2026-11-28","all","final"'));
+});

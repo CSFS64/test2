@@ -30,3 +30,6 @@ Mobile keyboard focus mode animates the live coordinate panel's position and wid
 
 ## SBS public report archive (V9.5)
 The statistics panel adds a Chinese SBS archive with a source-labelled historical snapshot, an explicit unknown official update time, and a unit directory using 12 thumbnails derived from the supplied SVGs. The date shown is the source page's displayed date, not the map date. The public page's real-time API, reuse terms and CORS have not been verified. No automatic collection or live unit-level combat reporting is enabled. Individual unit tabs link to verified public report pages (the 1st center uses the official directory pending a verified URL). The source link is informational. Existing maps and territory statistics are unchanged.
+
+### SBS archive range and export
+The date selector supports latest archived report, today, yesterday, trailing 30 days (inclusive), and custom inclusive dates in Europe/Kyiv. Revisions are deduplicated by scope and date; final records take precedence over snapshots. Missing days are indicated as incomplete coverage, and null values are never treated as zero. CSV is UTF-8 BOM and contains dated rows; JSON exports the selected original records and coverage. No hourly fetch is enabled yet: the inspected public report responses display inconsistent old dates and a stable authorized source has not been verified.

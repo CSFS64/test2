@@ -840,3 +840,5 @@ button[aria-busy=true]{opacity:.55;cursor:progress}
 .sbs-source-card a,.sbs-report-link{font-size:12px;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 .sbs-empty{flex-direction:column}.sbs-empty p{margin:0;color:var(--muted);font-size:12px}
 @media(max-width:700px){.sbs-units{grid-template-columns:repeat(3,minmax(0,1fr))}.sbs-unit{min-height:58px}.sbs-table th,.sbs-table td{font-size:11px}.sbs-table thead th{font-size:10px}.sbs-metric strong{font-size:20px}}
+
+.sbs-custom-dates,.sbs-export{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;flex-shrink:0}.sbs-custom-dates label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);min-width:0}.sbs-custom-dates input,.sbs-export button{min-width:0;width:100%;min-height:38px;padding:6px;border:1px solid #ffffffa6;border-radius:10px;background:var(--glass-card);font-size:12px;color:var(--ink)}.sbs-export button{font-weight:600}

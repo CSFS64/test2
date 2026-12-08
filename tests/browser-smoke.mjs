@@ -159,6 +159,17 @@ try{
   assert.equal(await page.locator('.sbs-table tbody tr').count(),28);
   assert.match(await page.locator('.sbs-meta').innerText(),/非今日实时/);
   assert.match(await page.locator('.sbs-meta').innerText(),/来源最后更新：未提供/);
+  await page.locator('.sbs-period').selectOption('today');
+  assert.match(await page.locator('.sbs-empty').innerText(),/不代表数值为零/);
+  await page.locator('.sbs-period').selectOption('custom');
+  await page.locator('[aria-label="开始日期"]').fill('2026-11-28');
+  await page.locator('[aria-label="结束日期"]').fill('2026-11-30');
+  await page.locator('.sbs-table').waitFor({state:'visible'});
+  assert.match(await page.locator('.sbs-meta').innerText(),/1 \/ 3 天/);
+  const csv=page.waitForEvent('download');
+  await page.getByRole('button',{name:'导出 CSV',exact:true}).click();
+  assert.match((await csv).suggestedFilename(),/\.csv$/);
+  await page.locator('.sbs-period').selectOption('latest');
   await page.locator('[data-unit=rarog]').click();
   assert.match(await page.locator('.sbs-empty').innerText(),/尚无已核验/);
   assert.equal(await page.locator('.sbs-empty a').getAttribute('href'),'https://sbs-group.army/en/subdivision/rarog/');
