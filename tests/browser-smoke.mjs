@@ -21,13 +21,12 @@ const fixtures=[
  ['leaflet.css',require.resolve('leaflet/dist/leaflet.css'),'text/css'],
  ['leaflet.js',require.resolve('leaflet/dist/leaflet.js'),'text/javascript'],
  ['turf.min.js',resolve(root,'node_modules/@turf/turf/turf.min.js'),'text/javascript'],
- ['mgrs.min.js',resolve(root,'node_modules/mgrs/dist/mgrs.min.js'),'text/javascript'],
  ['leaflet-image.js',resolve(root,'node_modules/leaflet-image/leaflet-image.js'),'text/javascript']
 ];
 const errors=[];
 try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
-  page.on('pageerror',e=>errors.push(e.message));
+  page.on('pageerror',e=>{errors.push(e.message);console.error('Browser pageerror:',e.message)});
   await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin===url)return route.continue();
@@ -37,6 +36,7 @@ try{
     return route.fulfill({status:200,body:''});
   });
   await page.goto(url+'/?embed=1');
+  assert.equal(await page.evaluate(()=>typeof window.mgrs?.forward),'function','local MGRS library must load');
   await page.waitForFunction(()=>/^\d{4}-\d{2}-\d{2}$/.test(document.querySelector('#current-date').textContent),{},{timeout:30000});
   await page.locator('#open-calendar').click();
   assert.equal(await page.locator('.cal-day').count(),42);
