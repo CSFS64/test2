@@ -1230,6 +1230,8 @@ if (drawWeightInput && drawWeightVal) {
   drawWeightInput.addEventListener('input', () => {
     drawWeight = +drawWeightInput.value || 3;
     drawWeightVal.textContent = String(drawWeight);
+    const host=document.getElementById('draw-range-host');
+    if(host&&!host.dataset.springReady)host.style.setProperty('--fraction',String((drawWeight-1)/11));
     if (tempLayer && tempLayer.setStyle) tempLayer.setStyle({ weight: drawWeight });
     if (freehand && freehand.setStyle)  freehand.setStyle({ weight: drawWeight });
   });

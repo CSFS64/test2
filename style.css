@@ -262,7 +262,7 @@ button:active:not(:disabled),.button-pressable.is-pressed{transform:scale(.94)}
 /* A restrained upstream glass canvas adds edge optics without obscuring the actual map.
    The browser's native backdrop is kept as the live base even when the upstream snapshot is stale. */
 .map-page [data-glass-host][data-glass-ready]{background:var(--surface)!important;border-color:var(--rim)!important;box-shadow:var(--shadow)!important;backdrop-filter:blur(14px) saturate(155%)!important;-webkit-backdrop-filter:blur(14px) saturate(155%)!important}
-.map-page [data-glass-host]>canvas{opacity:.22;pointer-events:none!important}
+.map-page [data-glass-host]:not([data-liquid-segment])>canvas{opacity:.22;pointer-events:none!important}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--surface:#e6eae2e8;--panel:#f3f6f0f2}}
 @media(max-width:700px){
   :root{--gap:12px;--header:48px;--dock:54px}
@@ -391,3 +391,7 @@ button[aria-busy=true]{opacity:.55;cursor:progress}
 #draw-weight:focus-visible{outline:none}
 @media(max-width:700px){#calendar-popup{max-height:calc(100dvh - 135px);top:calc(var(--gap) + 104px)}.cal-day{height:32px}.cal-months{max-height:220px}}
 @media(prefers-reduced-motion:reduce){.update-lens{transition:none!important}}
+
+/* Stable lens geometry while pressed; the upstream lens provides the elastic response. */
+[data-liquid-segment] button:active,[data-liquid-segment] .button-pressable.is-pressed{transform:none}
+@media(max-width:360px){.cal-day{height:30px}.calendar-nav{gap:3px}.cal-footer{flex-wrap:wrap}}

@@ -19,6 +19,10 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run check
       - run: npm run build:glass
+      - name: Install browser smoke dependencies
+        run: npm install --no-save --no-audit --no-fund playwright@1.51.1 leaflet@1.9.4 @turf/turf@6.5.0 mgrs@1.0.0 leaflet-image@0.4.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/browser-smoke.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: liquid-glass-bundle
@@ -32,12 +36,3 @@ jobs:
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Build Liquid Glass preview bundle"
           git push origin HEAD:refs/heads/refactor/liquid-glass
-      - name: Remove retired Paper Edition branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/refactor/liquid-glass'
-        run: |
-          retired=$(git ls-remote --heads origin refs/heads/refactor/claude-paper | cut -f1)
-          if [ "$retired" = "898d80e8db3fc26ba7512da8d98195ce57e9cc45" ]; then
-            git push --force-with-lease=refs/heads/refactor/claude-paper:$retired origin :refs/heads/refactor/claude-paper
-          elif [ -n "$retired" ]; then
-            echo "Retired branch changed; refusing to delete"; exit 1
-          fi

@@ -1,0 +1,64 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname} from 'node:path';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.woff':'font/woff'};
+const root=process.cwd();
+const server=createServer(async(req,res)=>{
+  try{const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);
+    if(!path.startsWith(root+'/')&&path!==root)throw Error('path');
+    const file=path===root?resolve(root,'index.html'):path;
+    res.setHeader('Content-Type',mime[extname(file)]||'application/octet-stream');res.end(await readFile(file));
+  }catch{res.statusCode=404;res.end('not found');}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const url='http://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const fixtures=[
+ ['leaflet.css',require.resolve('leaflet/dist/leaflet.css'),'text/css'],
+ ['leaflet.js',require.resolve('leaflet/dist/leaflet.js'),'text/javascript'],
+ ['turf.min.js',resolve(root,'node_modules/@turf/turf/turf.min.js'),'text/javascript'],
+ ['mgrs.min.js',resolve(root,'node_modules/mgrs/dist/mgrs.min.js'),'text/javascript'],
+ ['leaflet-image.js',resolve(root,'node_modules/leaflet-image/leaflet-image.js'),'text/javascript']
+];
+const errors=[];
+try{
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',async route=>{
+    const u=new URL(route.request().url());
+    if(u.origin===url)return route.continue();
+    const item=fixtures.find(([suffix])=>u.pathname.endsWith(suffix));
+    if(item)return route.fulfill({path:item[1],contentType:item[2]});
+    if(route.request().resourceType()==='image')return route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lWQAAAAASUVORK5CYII=','base64')});
+    return route.fulfill({status:200,body:''});
+  });
+  await page.goto(url+'/?embed=1');
+  await page.waitForFunction(()=>/^\d{4}-\d{2}-\d{2}$/.test(document.querySelector('#current-date').textContent),{},{timeout:30000});
+  await page.locator('#open-calendar').click();
+  assert.equal(await page.locator('.cal-day').count(),42);
+  assert.equal(await page.locator('input[type=date]').count(),0);
+  assert.ok(await page.locator('.cal-day.available').count()>0);
+  await page.locator('#cal-month-label').click();assert.ok(await page.locator('.cal-month-option').count()>0);
+  await page.locator('.cal-month-option').last().click();assert.equal(await page.locator('.cal-day').count(),42);
+  const day=page.locator('.cal-day.available').first();const date=await day.getAttribute('data-date');
+  await day.click();await page.waitForFunction(d=>document.querySelector('#current-date').textContent===d,date);
+  await page.locator('#btn-updates').click();
+  const updates=page.locator('.update-item');assert.ok(await updates.count()>0);
+  await updates.first().click();assert.equal(await page.locator('.update-lens').count(),1);
+  await page.locator('#btn-draw').click();
+  await page.locator('.draw-tool[data-tool=line]').click();assert.equal(await page.locator('.draw-tool[data-tool=line]').getAttribute('aria-checked'),'true');
+  await page.locator('#draw-colors button').nth(3).click();assert.equal(await page.locator('#draw-colors button').nth(3).getAttribute('aria-checked'),'true');
+  await page.locator('#draw-weight').focus();await page.keyboard.press('End');
+  await page.waitForFunction(()=>document.querySelector('#draw-weight-val').textContent==='12');
+  await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#draw-range-host')).getPropertyValue('--fraction'))>.98);
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width:375,height:812});
+  await page.locator('#open-calendar').click();
+  const r=await page.locator('#calendar-popup').boundingBox();assert.ok(r.x>=0&&r.x+r.width<=376&&r.y>=0&&r.y+r.height<=813);
+  assert.deepEqual(errors,[]);
+  console.log('Browser smoke passed: calendar, date selection, list lens, drawing radios, slider, Escape, mobile bounds');
+}finally{await browser.close();await new Promise(r=>server.close(r));}

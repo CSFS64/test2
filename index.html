@@ -171,7 +171,7 @@
   
     <div class="draw-toolbar">
       <div class="draw-field-head"><span class="field-label">工具</span><span id="draw-tool-name">画笔</span></div>
-      <div class="tool-row draw-tool-row" role="radiogroup" aria-label="绘图工具" data-liquid-segment>
+      <div class="tool-row draw-tool-row" role="radiogroup" aria-label="绘图工具" data-liquid-segment data-glass-host>
         <button class="draw-tool" data-tool="pen"   title="画笔" aria-label="画笔"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20H4v-4Z"/></svg></button>
         <button class="draw-tool" data-tool="note" title="批注" aria-label="批注"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13l-4 4H4V4Zm4 5h8m-8 4h6"/></svg></button>
         <button class="draw-tool" data-tool="erase" title="橡皮（左键点击删除）" aria-label="橡皮（左键点击删除）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 14 9-10 7 7-9 10H7l-3-4v-3Zm6-6 7 7"/></svg></button>
@@ -183,7 +183,7 @@
   
       <div class="draw-field-head"><span class="field-label">颜色</span><span id="draw-color-name">#FF1A1A</span></div>
       <div class="tool-row">
-        <div class="draw-color-palette" id="draw-colors" role="radiogroup" aria-label="画笔颜色" data-liquid-segment>
+        <div class="draw-color-palette" id="draw-colors" role="radiogroup" aria-label="画笔颜色" data-liquid-segment data-glass-host>
           <!-- 由 JS 注入颜色块 -->
         </div>
       </div>

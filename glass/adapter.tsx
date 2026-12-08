@@ -46,6 +46,7 @@ if(map)map.on('moveend zoomend layeradd',()=>previous.forEach(e=>e.dispatchEvent
 const input=document.querySelector<HTMLInputElement>('#draw-weight');
 const host=document.querySelector<HTMLElement>('#draw-range-host');
 if(input&&host){
+  host.dataset.springReady='true';
   const f=()=> (Number(input.value)-Number(input.min))/(Number(input.max)-Number(input.min));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const pos={x:f(),v:0},press={x:1,v:0};let down=false,id=0,last=0;
