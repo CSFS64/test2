@@ -2572,8 +2572,14 @@ const panelMotion=(()=>{
   async function bubble(s,opening){
     const p=s.panel;
     if(reduced.matches)return;
+    // An early click can land before the deferred glass bundle has initialized.
+    if(opening&&typeof window.kalynaPopupMotion!=='function')await new Promise(resolve=>{
+      const ready=()=>{clearTimeout(timer);window.removeEventListener('kalyna-popup-ready',ready);resolve()};
+      const timer=setTimeout(ready,1200);window.addEventListener('kalyna-popup-ready',ready,{once:true});
+    });
     // The upstream renderer signals its own spring's end. No scaling of the real panel.
     if(typeof window.kalynaPopupMotion==='function'&&await window.kalynaPopupMotion(s.button,p,opening))return;
+    if(typeof window.kalynaPopupMotion!=='function')p.dataset.popupFailure='glass bundle not ready';
     if(typeof p.animate!=='function')return;
     p.dataset.popupMode='fallback';
     const animation=p.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],{duration:opening?140:120,easing:'ease-out',fill:'both'});

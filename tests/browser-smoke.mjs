@@ -27,6 +27,7 @@ const errors=[];
 try{
   const page=await browser.newPage({viewport:{width:1440,height:900}});
   page.on('pageerror',e=>{errors.push(e.message);console.error('Browser pageerror:',e.message)});
+  page.on('console',m=>{if(m.type()==='warning'||m.text().includes('Using CSS glass fallback'))console.log('Browser:',m.text())});
   await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.origin===url)return route.continue();
@@ -38,9 +39,12 @@ try{
   await page.goto(url+'/?embed=1');
   assert.equal(await page.evaluate(()=>typeof window.mgrs?.forward),'function','local MGRS library must load');
   await page.waitForFunction(()=>/^\d{4}-\d{2}-\d{2}$/.test(document.querySelector('#current-date').textContent),{},{timeout:30000});
+  await page.waitForFunction(()=>typeof window.kalynaPopupMotion==='function',{},{timeout:15000});
   await page.locator('#open-calendar').click();
   await page.waitForFunction(()=>document.querySelector('#calendar-popup').dataset.motion==='open',{},{timeout:15000});
-  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-mode'),'grow','upstream native grow must be used');
+  const popupFailure=await page.locator('#calendar-popup').getAttribute('data-popup-failure');
+  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-mode'),'grow','upstream native grow must be used: '+popupFailure);
+  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-rendered'),'true','native canvas must have drawn');
   assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-settled'),'open');
   assert.equal(await page.locator('#calendar-popup > canvas').count(),1);
   assert.equal(await page.locator('#calendar-popup').evaluate(el=>getComputedStyle(el).overflowY),'visible');

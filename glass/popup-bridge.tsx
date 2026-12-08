@@ -21,7 +21,7 @@ export function installPopupBridge(){
     const {panel,button}=active;
     flushSync(()=>root.render(null));
     for(const k of ['glassHost','glassReady','glassAnchor','glassMorphing','glassLabel','glassTone','glassTempo','popupAnchor'])delete button.dataset[k];
-    for(const k of ['glassPopup','glassSkip','glassOff','glassTone','popupNative','popupSettled','open','endingStyle','closed'])delete panel.dataset[k];
+    for(const k of ['glassPopup','glassSkip','glassOff','glassTone','popupNative','popupSettled','popupProgress','popupRendered','open','endingStyle','closed'])delete panel.dataset[k];
     for(const k of ['--glass-out','--glass-items','--glass-gap','--glass-fade'])panel.style.removeProperty(k);
     const list=panel.querySelector<HTMLElement>('[data-glass-list]');
     if(list)for(const k of ['--glass-clip','--glass-soft','--glass-ride-x','--glass-ride-y','--glass-zoom','--glass-list-lit'])list.style.removeProperty(k);
@@ -30,18 +30,19 @@ export function installPopupBridge(){
   function wait(panel:HTMLElement,goal:string){
     return new Promise<boolean>(resolve=>{
       let timer:number,observer:MutationObserver;
-      const finish=(ok:boolean)=>{clearTimeout(timer);observer.disconnect();resolve(ok)};
-      const check=()=>{if(panel.dataset.popupSettled===goal)finish(true);else if(panel.hasAttribute('data-glass-off'))finish(false)};
+      const finish=(ok:boolean,reason?:string)=>{clearTimeout(timer);observer.disconnect();if(reason){panel.dataset.popupFailure=reason;console.warn('GlassPopup '+panel.id+': '+reason)}resolve(ok)};
+      const check=()=>{if(panel.hasAttribute('data-glass-off'))finish(false,'WebGL context lost');else if(panel.dataset.popupSettled===goal&&(goal==='closed'||panel.dataset.popupRendered==='true'))finish(true)};
       observer=new MutationObserver(check);
-      observer.observe(panel,{attributes:true,attributeFilter:['data-popup-settled','data-glass-off']});
+      observer.observe(panel,{attributes:true,attributeFilter:['data-popup-settled','data-popup-rendered','data-glass-off']});
       // A lost GPU or suspended renderer must never strand an inert map panel.
-      timer=window.setTimeout(()=>finish(false),4500);check();
+      timer=window.setTimeout(()=>finish(false,'spring/paint timeout: progress='+String(panel.dataset.popupProgress)+' settled='+String(panel.dataset.popupSettled)+' rendered='+String(panel.dataset.popupRendered)),4500);check();
     });
   }
   (window as any).kalynaPopupMotion=async(button:HTMLElement,panel:HTMLElement,opening:boolean)=>{
     if(opening){
       cleanup();
-      if(reduced.matches||!getGlassEngine()){panel.dataset.popupMode='fallback';return false}
+      delete panel.dataset.popupFailure;
+      if(reduced.matches||!getGlassEngine()){panel.dataset.popupMode='fallback';panel.dataset.popupFailure=reduced.matches?'reduced motion':'WebGL unavailable';return false}
       active={button,panel};panel.dataset.popupNative='';panel.dataset.glassPopup='';panel.dataset.glassSkip='';
       panel.dataset.popupMode='grow';
       button.dataset.glassHost='';button.dataset.popupAnchor='';
@@ -59,4 +60,5 @@ export function installPopupBridge(){
     return ok;
   };
   (window as any).kalynaPopupRelease=cleanup;
+  window.dispatchEvent(new Event('kalyna-popup-ready'));
 }

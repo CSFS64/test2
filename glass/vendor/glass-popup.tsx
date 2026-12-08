@@ -1037,6 +1037,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
     if (tempo) el.dataset.glassTempo = tempo
     const page = newPage()
     const pages = [page]
+    // Kalyna: the map's much larger snapshots can drop frames. The engine clamps dt to 1/30;
+    // grow uses an analytic spring, so use elapsed wall time for that spring alone.
+    let lastGrowFrame = 0
     const advance = (dt: number, still: boolean): boolean => {
       const goal = isOpen() ? 1 : 0
       const live = !!panelRect()
@@ -1060,6 +1063,9 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
         recT = 0
       }
       if (grows) {
+        const now = performance.now()
+        if (lastGrowFrame && Math.abs(open.x - goal) > 0.0005) dt = Math.max(dt, Math.min((now - lastGrowFrame) / 1000, 0.25))
+        lastGrowFrame = now
         pushed = !!goal
         // The surface has no box yet (it is still being placed): the glass waits for it.
         if (goal && !live) return (moving = true)
@@ -1081,7 +1087,12 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
           moving = false
         } else landed = false
         // Kalyna adapter: signal completion, not an estimated timeout.
-        if (!moving && content) content.dataset.popupSettled = goal ? 'open' : 'closed'
+        if (content) {
+          const progress = String(Math.round(clamp(open.x) * 20) * 5)
+          if (content.dataset.popupProgress !== progress) content.dataset.popupProgress = progress
+          if (!moving) content.dataset.popupSettled = goal ? 'open' : 'closed'
+        }
+        if (!moving) lastGrowFrame = 0
         return moving
       }
       // Quick (QUICK in engine.ts): the same motion played faster, in place by 250 ms and gone by 200.
@@ -1547,6 +1558,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       drawn: () => {
         if (panelDrawn) return
         panelDrawn = true
+        el.dataset.popupRendered = 'true'
         if (triggerView) triggerView.dirty = true
       },
       lost: () => {

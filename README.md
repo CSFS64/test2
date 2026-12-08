@@ -19,3 +19,5 @@ On touch screens use the bottom glass dock; short landscape windows use a side d
 
 ## V9 upstream popup motion
 The original MIT GlassPopup source (pinned 868fd3a1a9a08cc51ad6b99545fc81614a2ce131) is vendored. The only vendor change exposes the grow spring's settled state for the existing serial panel controller. The original geometry, easing and WebGL rendering are used; no whole-panel scale animation. Real DOM content stays in place and unsupported WebGL uses a short opacity fallback.
+
+V9.1: the upstream analytic grow spring uses elapsed time even when map rendering drops frames; native completion requires an actual rendered canvas. Startup waits briefly for the deferred bundle and records distinct fallback causes. The original grow geometry and spring tuning are unchanged.
