@@ -159,6 +159,9 @@ try{
   assert.equal(await page.locator('.sbs-table tbody tr').count(),28);
   assert.equal(await page.locator('[data-stats-view=sbs]').innerText(),'无人系统部队');
   assert.equal(await page.locator('#sbs-selected-unit').innerText(),'全部单位');
+  assert.equal(await page.locator('#sbs-period-toggle .sbs-picker-icon').count(),0);
+  assert.equal(await page.locator('#sbs-selected-icon.sbs-usf-mark').count(),1);
+  assert.equal(await page.locator('[data-unit=all] .sbs-usf-mark').count(),1);
   assert.equal(await page.locator('#sbs-period-toggle').getAttribute('aria-expanded'),'false');
   assert.equal(await page.locator('#sbs-unit-toggle').getAttribute('aria-expanded'),'false');
   assert.equal(await page.locator('#sbs-scope').isVisible(),false);

@@ -11,7 +11,7 @@
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
 
-  <link rel="stylesheet" href="style.css?v=9.6" />
+  <link rel="stylesheet" href="style.css?v=9.7" />
   
   <script>
     (function () {
@@ -129,7 +129,6 @@
     <div id="sbs-content" class="hidden" aria-label="无人系统部队统计">
       <div class="sbs-picker" id="sbs-time-picker">
         <button id="sbs-period-toggle" class="sbs-picker-toggle" type="button" aria-expanded="false" aria-controls="sbs-period-menu" aria-label="选择统计日期">
-          <svg class="sbs-picker-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg>
           <span class="sbs-picker-text"><span id="sbs-period-label" class="sbs-picker-value">—</span><small id="sbs-period-caption">北京时间</small></span>
           <svg class="sbs-picker-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
         </button>
@@ -140,7 +139,7 @@
       </div>
       <div class="sbs-picker" id="sbs-unit-picker">
         <button id="sbs-unit-toggle" class="sbs-picker-toggle" type="button" aria-expanded="false" aria-controls="sbs-scope" aria-label="选择报告单位">
-          <span id="sbs-selected-icon" class="sbs-all-mark" aria-hidden="true">总计</span>
+          <span id="sbs-selected-icon" class="sbs-usf-mark" aria-hidden="true"></span>
           <span id="sbs-selected-unit" class="sbs-picker-value">全部单位</span>
           <svg class="sbs-picker-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
         </button>
@@ -248,7 +247,7 @@
   <script src="https://unpkg.com/leaflet-image/leaflet-image.js"></script>
 
   <script src="main.js?v=9.5"></script>
-  <script type="module" src="assets/sbs/statistics.js?v=6"></script>
-  <script type="module" src="assets/glass-loader.js?v=9.5"></script>
+  <script type="module" src="assets/sbs/statistics.js?v=7"></script>
+  <script type="module" src="assets/glass-loader.js?v=9.7"></script>
 </body>
 </html>
