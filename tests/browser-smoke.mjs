@@ -101,9 +101,14 @@ try{
   await page.mouse.up();
   assert.equal(await page.locator('.bm-item[data-key=topo]').getAttribute('aria-checked'),'true');
   await page.locator('#btn-geo').click();
-  await page.locator('#geo-input').fill('invalid');await page.locator('#geo-go').click();
+  await page.waitForFunction(()=>document.getElementById('geo-panel').dataset.motion==='open');
+  await page.locator('#geo-input').fill('invalid');
+  assert.equal(await page.locator('#geo-input').inputValue(),'invalid');
+  await page.locator('#geo-go').click();
   assert.equal(await page.locator('#geo-input').getAttribute('aria-invalid'),'true');
-  await page.locator('#geo-input').fill('');assert.equal(await page.locator('#geo-input').getAttribute('aria-invalid'),null);
+  await page.locator('#geo-input').fill('');
+  assert.equal(await page.locator('#geo-input').inputValue(),'');
+  await page.waitForFunction(()=>!document.getElementById('geo-input').hasAttribute('aria-invalid'));
   await page.locator('#btn-draw').click();
   assert.equal(await page.locator('#draw-panel').evaluate(el=>getComputedStyle(el).overflowY),'clip');
   assert.equal(await page.locator('#draw-panel .panel-scroll').count(),1);

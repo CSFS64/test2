@@ -1856,7 +1856,10 @@ function goToLatLng(){
 // 点击按钮或按回车触发定位
 if (geoGoBtn) geoGoBtn.onclick = goToLatLng;
 if (geoInput){
-  geoInput.addEventListener('input',()=>{geoInput.removeAttribute('aria-invalid');const hint=document.querySelector('.geo-hint');if(hint)hint.textContent='输入坐标，前往指定区域';});
+  const resetGeoValidation=()=>{geoInput.removeAttribute('aria-invalid');const hint=document.querySelector('.geo-hint');if(hint)hint.textContent='输入坐标，前往指定区域';};
+  geoInput.addEventListener('input',resetGeoValidation);
+  geoInput.addEventListener('change',resetGeoValidation);
+  geoInput.addEventListener('focus',()=>{if(!geoInput.value.trim())resetGeoValidation();});
   geoInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') goToLatLng();
   });
@@ -2572,7 +2575,7 @@ const panelMotion=(()=>{
     const sy=Math.max(.12,Math.min(.34,b.height/r.height));
     const tr=f=>(x*f)+'px '+(y*f)+'px';
     const tiny={translate:tr(1),scale:sx+' '+sy,opacity:0,borderRadius:'50%'};
-    const full={translate:'0px 0px',scale:'1 1',opacity:1,borderRadius:''};
+    const full={translate:'0px 0px',scale:'1 1',opacity:1,borderRadius:getComputedStyle(p).borderRadius};
     const openingFrames=[
       {...tiny,offset:0,easing:'cubic-bezier(.16,.82,.28,1)'},
       {translate:tr(.19),scale:'.83 .87',opacity:.94,borderRadius:'34px',offset:.42,easing:'cubic-bezier(.2,.72,.26,1)'},
@@ -2612,7 +2615,7 @@ const panelMotion=(()=>{
         setState(next,'open');
         next.panel.dispatchEvent(new Event('glass-measure'));
         if(next.panel===updatePanel)syncSelectedToList();
-        if(next.panel===geoPanel&&wanted===next&&!touchLayout.matches)geoInput?.focus({preventScroll:true});
+        if(next.panel===geoPanel&&wanted===next&&!touchLayout.matches&&document.activeElement===next.button)geoInput?.focus({preventScroll:true});
       }
     }catch(error){
       console.error('Panel motion:',error);
