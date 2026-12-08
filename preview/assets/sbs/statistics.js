@@ -1,5 +1,5 @@
 // SBS published statistical archive. No private endpoints or live combat feed.
-import {utcDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-utils.js';
+import {utcDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,exportCsv} from './archive-utils.js?v=6';
 (() => {
   const panel=document.getElementById('info-panel'),territory=document.getElementById('info-content'),sbs=document.getElementById('sbs-content'),report=document.getElementById('sbs-report'),scope=document.getElementById('sbs-scope');
   if(!panel||!territory||!sbs||!report||!scope)return;
@@ -8,7 +8,7 @@ import {utcDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-util
   function updateDateLabel(records){
     const latest=records.map(r=>r.sourceUpdatedAt).filter(s=>s&&Number.isFinite(Date.parse(s))).sort().at(-1);
     if(!lastUpdate)return;
-    if(latest){const iso=new Date(latest).toISOString();lastUpdate.dateTime=iso;lastUpdate.textContent=iso.slice(0,16).replace('T',' ')+' UTC';}
+    if(latest){const iso=new Date(latest).toISOString();lastUpdate.dateTime=iso;lastUpdate.textContent=beijingClock(new Date(iso)).slice(0,16)+'（北京时间）';}
     else{lastUpdate.removeAttribute('datetime');lastUpdate.textContent='—';}
   }
   const units=[
@@ -32,6 +32,56 @@ import {utcDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-util
   const fmt=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('zh-CN'):'—';
   const link=(label,url)=>{const a=create('a','sbs-report-link',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
   let chosen='all',archive=null,request=null,active=false,loadedAt=0,cacheMode='local',period='latest',customFrom=utcDate(),customTo=utcDate();
+  const dateToggle=document.getElementById('sbs-period-toggle'),unitToggle=document.getElementById('sbs-unit-toggle'),dateMenu=document.getElementById('sbs-period-menu'),dateOptions=document.getElementById('sbs-period-options'),periodLabel=document.getElementById('sbs-period-label'),periodCaption=document.getElementById('sbs-period-caption'),unitLabel=document.getElementById('sbs-selected-unit'),unitIcon=document.getElementById('sbs-selected-icon');
+  let openPicker=null,menuKey='',reportDay=utcDate();
+  const pickers={date:[dateToggle,dateMenu],unit:[unitToggle,scope]};
+  function setPicker(key,restoreFocus=false){
+    const previous=openPicker;openPicker=key;
+    for(const [name,[toggle,menu]] of Object.entries(pickers)){
+      toggle.setAttribute('aria-expanded',String(name===key));menu.hidden=name!==key;
+    }
+    if(restoreFocus&&previous)pickers[previous][0].focus({preventScroll:true});
+    panel.dispatchEvent(new Event('glass-measure'));
+  }
+  for(const [key,[toggle]] of Object.entries(pickers))toggle.addEventListener('click',()=>setPicker(openPicker===key?null:key));
+  document.addEventListener('pointerdown',e=>{if(openPicker&&!e.target.closest?.('.sbs-picker'))setPicker(null)},true);
+  document.addEventListener('keydown',e=>{
+    if(openPicker&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();setPicker(null,true);}
+  },true);
+  const monthsLabel=m=>m.slice(0,4)+'年'+Number(m.slice(5,7))+'月';
+  function updateClock(){
+    if(period==='latest'){
+      periodLabel.textContent=beijingClock();
+      return;
+    }
+    if(period==='today')periodLabel.textContent='今日 · '+utcDate();
+    else if(period==='yesterday')periodLabel.textContent='前一日 · '+rangeFor(period,utcDate()).from;
+    else if(period==='last30')periodLabel.textContent='过去30天';
+    else if(period==='custom')periodLabel.textContent=customFrom+' 至 '+customTo;
+    else if(period.startsWith('month:'))periodLabel.textContent=monthsLabel(period.slice(6));
+  }
+  function updateSelectors(records,today){
+    const unit=units.find(u=>u[0]===chosen);
+    unitLabel.textContent=unit[1];unitIcon.className=unit[2]===null?'sbs-all-mark':'sbs-unit-icon';
+    unitIcon.textContent=unit[2]===null?'总计':'';
+    unitIcon.style.backgroundPosition=unit[2]===null?'':(-(unit[2]%4)*32)+'px '+(-Math.floor(unit[2]/4)*32)+'px';
+    // The decorative clock is the current Beijing time, never the source update timestamp.
+    const latest=records[0]?.date;
+    periodCaption.textContent=period==='latest'?(latest&&latest!==today?'北京时间 · 报告 '+latest:'北京时间'):'官方统计日期（UTC）';
+    updateClock();
+    const months=availableMonths(archive?.records||[],today);
+    const opts=[['latest','最新档案'],['yesterday','前一日'],['today','今天'],['last30','过去30天'],['custom','自定义时间段'],...months.map(m=>['month:'+m,monthsLabel(m)])];
+    const key=JSON.stringify(opts);
+    if(key!==menuKey){
+      menuKey=key;dateOptions.replaceChildren();
+      for(const [id,label] of opts){
+        const b=create('button','sbs-period-option',label);b.type='button';b.dataset.period=id;
+        b.addEventListener('click',()=>{period=id;setPicker(null,true);render();});
+        dateOptions.append(b);
+      }
+    }
+    for(const b of dateOptions.children)b.setAttribute('aria-pressed',String(b.dataset.period===period));
+  }
   const buttons=new Map();
   for(const [id,name,icon] of units){
     const button=create('button','sbs-unit',undefined);button.type='button';button.dataset.unit=id;button.setAttribute('aria-label',name);button.setAttribute('aria-pressed',String(id==='all'));
@@ -39,7 +89,7 @@ import {utcDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-util
     if(icon!==null)graphic.style.backgroundPosition=(-(icon%4)*32)+'px '+(-Math.floor(icon/4)*32)+'px';
     graphic.setAttribute('aria-hidden','true');
     button.append(graphic,create('span','sbs-unit-name',name));scope.append(button);buttons.set(id,button);
-    button.addEventListener('click',()=>{chosen=id;for(const [k,b] of buttons)b.setAttribute('aria-pressed',String(k===id));render();});
+    button.addEventListener('click',()=>{chosen=id;for(const [k,b] of buttons)b.setAttribute('aria-pressed',String(k===id));setPicker(null,true);render();});
   }
   const cell=(label,n)=>{const el=create('div','sbs-metric');el.append(create('strong','',fmt(n)),create('span','',label));return el};
   function download(name,content,type){
@@ -51,12 +101,7 @@ import {utcDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-util
     const unit=units.find(u=>u[0]===chosen);
     const records=(archive?.records||[]).filter(r=>r.scope===chosen).sort((a,b)=>b.date.localeCompare(a.date));
     const today=utcDate();
-    const select=create('select','sbs-period');select.setAttribute('aria-label','统计日期范围');
-    for(const [id,label] of [['latest','最新档案'],['today','今天'],['yesterday','前一天'],['last30','过去30天'],['custom','自定义时间段']]){
-      const o=create('option','',label);o.value=id;o.selected=id===period;select.append(o);
-    }
-    select.addEventListener('change',()=>{period=select.value;render();});
-    report.append(select);
+    reportDay=today;updateSelectors(records,today);
     if(period==='custom'){
       const dates=create('div','sbs-custom-dates');
       for(const [key,label,value] of [['from','开始日期',customFrom],['to','结束日期',customTo]]){
@@ -130,13 +175,14 @@ import {utcDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-util
   // Recheck the cached JSON while the statistics panel is visible, not the source API.
   const visible=()=>active&&panel.dataset.motion==='open'&&document.visibilityState==='visible';
   setInterval(()=>{if(visible())void load()},60000);
+  setInterval(()=>{if(!visible())return;if(reportDay!==utcDate())render();else updateClock();},1000);
   document.addEventListener('visibilitychange',()=>{if(visible())void load()});
   const tabs=[...panel.querySelectorAll('[data-stats-view]')];
   for(const tab of tabs)tab.addEventListener('click',()=>{
     active=tab.dataset.statsView==='sbs';tabs.forEach(t=>{const on=t===tab;t.classList.toggle('selected',on);t.setAttribute('aria-checked',String(on));t.tabIndex=on?0:-1;});
     territory.classList.toggle('hidden',active);sbs.classList.toggle('hidden',!active);
-    if(active){render();void load();}
+    if(active){render();void load();}else setPicker(null);
     panel.dispatchEvent(new Event('glass-measure'));
   });
-  window.addEventListener('kalyna-panel-phase',e=>{if(e.detail.id==='info-panel'&&e.detail.phase==='open'&&active){render();void load();}});
+  window.addEventListener('kalyna-panel-phase',e=>{if(e.detail.id!=='info-panel')return;if(e.detail.phase==='open'&&active){render();void load();}else if(e.detail.phase==='closing'||e.detail.phase==='closed')setPicker(null);});
 })();
