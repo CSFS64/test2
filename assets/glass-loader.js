@@ -1,2 +1,1 @@
-// A missing optional bundle must never prevent the static map from loading.
-import('./glass-bundle.js').catch(error => console.info('Using CSS glass fallback:',error.message));
+import('./glass-bundle.js'+new URL(import.meta.url).search).catch(error=>console.info('Using CSS glass fallback:',error.message));

@@ -78,23 +78,23 @@ if (!basemapPanel) {
   basemapPanel.className = 'panel hidden'; // 复用你的面板通用样式
   basemapPanel.innerHTML = `
     <div class="panel-header">
-      <div class="panel-title">Settings</div>
-      <button id="close-basemap" class="close-btn" aria-label="Close">×</button>
+      <div class="panel-title">底图设置</div>
+      <button id="close-basemap" class="close-btn" aria-label="关闭" title="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="panel-body">
-      <div class="section-title">Map view</div>
+      <div class="section-title">地图样式</div>
       <div class="bm-grid">
-        <div class="bm-item selected" data-key="standard" title="Standard">
+        <div class="bm-item selected" data-key="standard" title="标准">
           <div class="bm-thumb bm-thumb-standard"></div>
-          <div class="bm-label">Standard</div>
+          <div class="bm-label">标准</div>
         </div>
-        <div class="bm-item" data-key="topo" title="Topo">
+        <div class="bm-item" data-key="topo" title="地形">
           <div class="bm-thumb bm-thumb-topo"></div>
-          <div class="bm-label">Topo</div>
+          <div class="bm-label">地形</div>
         </div>
-        <div class="bm-item" data-key="satellite" title="Satellite">
+        <div class="bm-item" data-key="satellite" title="卫星">
           <div class="bm-thumb bm-thumb-sat"></div>
-          <div class="bm-label">Satellite</div>
+          <div class="bm-label">卫星</div>
         </div>
       </div>
     </div>
@@ -177,37 +177,17 @@ function setUpdateBadge(on) {
   else bell.classList.remove('has-new-update');
 }
 
-(function ensureUpdateBadgeStyle() {
-  const style = document.createElement('style');
-  style.textContent = `
-    .icon.has-new-update {
-      position: relative;
-    }
-    .icon.has-new-update::after {
-      content: '';
-      position: absolute;
-      top: 3px;
-      right: 3px;
-      width: 8px;
-      height: 8px;
-      border-radius: 99px;
-      background: #f97316;
-      box-shadow: 0 0 0 2px rgba(0,0,0,.7);
-    }
-  `;
-  document.head.appendChild(style);
-})();
-
 /* ===================== 轻提示 ===================== */
 let toastTimer;
-function showMessage(msg) {
-  let el = document.getElementById('map-toast');
-  if (!el) {
-    el = document.createElement('div'); el.id = 'map-toast'; el.className = 'map-toast';
-    el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.appendChild(el);
-  }
-  el.textContent = msg; el.classList.remove('hidden'); clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 3400);
+function showMessage(msg, kind = 'info') {
+  const el = document.getElementById('map-toast');
+  if (!el) return;
+  const type = ['info','success','error'].includes(kind) ? kind : 'info';
+  el.dataset.kind = type;
+  el.querySelector('.toast-text').textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), type === 'error' ? 5200 : 3000);
 }
 
 /* ===================== 加载某天前线图层 ===================== */
@@ -246,7 +226,7 @@ async function loadDataForDate(dateStr) {
       return true;
     })
     .catch(err => {
-      if (id === frontlineRequest && err.name !== 'AbortError') showMessage('无法加载该日期，已保留原地图');
+      if (id === frontlineRequest && err.name !== 'AbortError') showMessage('无法加载该日期，已保留原地图','error');
       return false;
     });
 }
@@ -267,7 +247,7 @@ async function loadAvailableDates() {
   const declared = latest.status === 'fulfilled' ? latest.value?.date : null;
   const candidates = (fileDates.length ? fileDates : updates.map(u => u.date)).filter(validDateStr).sort();
   serverLatestStr = validDateStr(declared) ? declared : candidates.at(-1) || null;
-  if (!serverLatestStr) { showMessage('无法读取历史日期'); return; }
+  if (!serverLatestStr) { showMessage('无法读取历史日期','error'); return; }
   latestDate = parseDate(serverLatestStr);
   availableDateStrs = [...new Set([...candidates, serverLatestStr])].filter(d => d <= serverLatestStr).sort();
   availableDates = availableDateStrs.map(parseDate);
@@ -285,15 +265,17 @@ async function updateDate(date) {
   const id = ++dateRequest;
   requestedDateStr = formatted;
   currentDateEl.setAttribute('aria-busy','true');
+  syncDateControls();
   const ok = await loadDataForDate(formatted);
   if (id !== dateRequest) return false;
   requestedDateStr = null;
   currentDateEl.removeAttribute('aria-busy');
-  if (!ok) { if (datePicker) datePicker.value = loadedDateStr || ''; return false; }
+  if (!ok) { if (datePicker) datePicker.value = loadedDateStr || ''; syncDateControls(); return false; }
   loadedDateStr = formatted;
   if (currentDateEl) currentDateEl.textContent = formatted;
   if (datePicker) datePicker.value = formatted;
   setSelectedUpdateItem(formatted);
+  syncDateControls();
   if (formatted === serverLatestStr) { safeSetLatestSeen(formatted); setUpdateBadge(false); }
   if (infoPanel && !infoPanel.classList.contains('hidden')) renderInfoPanel(formatted);
   return true;
@@ -355,6 +337,16 @@ const openCalBtn   = document.getElementById('open-calendar');
 const todayBtn     = document.getElementById('today-button');
 const closeCalBtn  = document.getElementById('close-calendar');
 const jumpLatestBtn= document.getElementById('jump-latest');
+function syncDateControls(){
+  const date = requestedDateStr || loadedDateStr;
+  prevBtn.disabled = !date || !findAdjacentDate(date,-1);
+  nextBtn.disabled = !date || !findAdjacentDate(date,1);
+  jumpLatestBtn.disabled = !latestDate || date === serverLatestStr;
+  openCalBtn.disabled = !latestDate;
+  const state=document.getElementById('date-state');
+  if(state)state.textContent=requestedDateStr?'加载中…':!loadedDateStr?'地图日期':loadedDateStr===serverLatestStr?'最新更新':'历史记录';
+}
+syncDateControls();
 
 if (openCalBtn && calendarPopup) {
   openCalBtn.onclick = () => { const open = calendarPopup.classList.contains('hidden'); closeAllPanelsExtended(); if (open) calendarPopup.classList.remove('hidden'); };
@@ -424,7 +416,7 @@ if (bellButton && updatePanel) {
   bellButton.onclick = () => {
     const isHidden = updatePanel.classList.contains('hidden');
     closeAllPanelsExtended();         // 先关掉别的
-    if (isHidden) updatePanel.classList.remove('hidden');
+    if (isHidden) { updatePanel.classList.remove('hidden'); syncSelectedToList(); }
   };
   if (closeUpdatePanel) {
     closeUpdatePanel.onclick = () => updatePanel.classList.add('hidden');
@@ -438,8 +430,7 @@ if (infoIcon && infoPanel) {
     closeAllPanelsExtended();         // 先关掉别的
     if (isHidden) {
       infoPanel.classList.remove('hidden');
-      const dateStr = currentDateEl?.textContent?.trim();
-      if (dateStr) renderInfoPanel(dateStr);
+      if (loadedDateStr) renderInfoPanel(loadedDateStr);
     }
   };
   if (closeInfoBtn) {
@@ -729,7 +720,7 @@ if (closeGeoBtn){
       await loadAndRenderForView();
     } catch (e) {
       console.error('Failed to init trench:', e);
-      alert('无法加载战壕数据，请稍后再试。');
+      showMessage('无法加载图层，请稍后再试。','error');
       // 回滚可见状态
       trenchVisible = false;
       if (trenchLayer && map.hasLayer(trenchLayer)) {
@@ -766,7 +757,12 @@ if (closeGeoBtn){
   // 绑定按钮（主站）
   const btn = document.getElementById('btn-trench');
   if (btn) {
-    btn.addEventListener('click', toggleTrench);
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      btn.disabled = true; btn.setAttribute('aria-busy','true');
+      try { await toggleTrench(); } catch {} finally { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.setAttribute('aria-pressed',String(trenchVisible)); }
+    });
+    btn.setAttribute('aria-pressed','false');
   } else {
     console.warn('[trench] #btn-trench not found; use Trench.open()/close()/toggle().');
   }
@@ -1165,13 +1161,14 @@ if (closeDrawBtn) closeDrawBtn.onclick = () => { drawPanel.classList.add('hidden
 // —— 初始化调色板 —— //
 if (drawColorsWrap) {
   DRAW_COLORS.forEach((c, i) => {
-    const sw = document.createElement('div');
+    const sw = document.createElement('button');
+    sw.type = 'button'; sw.title = '颜色 '+c; sw.setAttribute('aria-label','颜色 '+c); sw.setAttribute('aria-pressed',String(i === 0));
     sw.className = 'draw-color' + (i === 0 ? ' selected' : '');
     sw.style.background = c;
     sw.dataset.color = c;
     sw.onclick = () => {
       drawColor = c;
-      [...drawColorsWrap.children].forEach(el => el.classList.remove('selected'));
+      [...drawColorsWrap.children].forEach(el => { el.classList.toggle('selected',el===sw); el.setAttribute('aria-pressed',String(el===sw)); });
       sw.classList.add('selected');
       // 更新进行中的临时图层颜色
       if (tempLayer && tempLayer.setStyle) tempLayer.setStyle({ color: drawColor, fillColor: drawColor });
@@ -1199,14 +1196,13 @@ document.querySelectorAll('#draw-panel .draw-tool').forEach(btn => {
     const m = btn.dataset.tool;
     drawMode = m;
     // 视觉选中
-    document.querySelectorAll('#draw-panel .draw-tool').forEach(b => b.classList.remove('selected'));
-    btn.classList.add('selected');
+    document.querySelectorAll('#draw-panel .draw-tool').forEach(b => { b.classList.toggle('selected',b===btn); b.setAttribute('aria-pressed',String(b===btn)); });
     // 切换工具时清除正在绘制的临时层
     discardTemp();
   });
 });
 // 默认选中画笔
-document.querySelector('#draw-panel .draw-tool[data-tool="pen"]')?.classList.add('selected');
+document.querySelectorAll('#draw-panel .draw-tool').forEach(b=>{const on=b.dataset.tool==='pen';b.classList.toggle('selected',on);b.setAttribute('aria-pressed',String(on));});
 
 // —— 导出/分享/撤销/清空 —— //
 if (drawUndoBtn)  drawUndoBtn.onclick  = undoLastShape;
@@ -1341,9 +1337,9 @@ async function shareGeoJSON(){
   const text = JSON.stringify(fc);
   try{
     await navigator.clipboard.writeText(text);
-    showMessage('GeoJSON 已复制到剪贴板');
+    showMessage('GeoJSON 已复制到剪贴板','success');
   }catch{
-    showMessage('复制失败，可尝试导出文件');
+    showMessage('复制失败，可尝试导出文件','error');
   }
 }
 function toGeoJSONFeatureCollection(){
@@ -1809,7 +1805,10 @@ if (updateList) {
   updates.forEach(item => {
     const div = document.createElement('div');
     div.className = 'update-item';
-    div.innerHTML = `${item.date}：${item.summary}`;
+    div.dataset.date = item.date;
+    const dateLabel=document.createElement('span'); dateLabel.className='update-date'; dateLabel.textContent=item.date;
+    const summary=document.createElement('span'); summary.className='update-summary'; summary.innerHTML=item.summary;
+    div.append(dateLabel,summary);
     div.tabIndex = 0;
     div.setAttribute('role', 'button');
     div.querySelectorAll('a[target="_blank"]').forEach(a => { a.rel = 'noopener noreferrer'; a.addEventListener('click', e => e.stopPropagation()); });
@@ -1828,49 +1827,20 @@ if (updateList) {
 
 /* ===================== 永久选中高亮（列表内） ===================== */
 function setSelectedUpdateItem(dateStr){
-  const list = document.getElementById('update-list') || document.querySelector('.update-list');
-  if (!list) return;
-
-  // 1) 解除旧的“选中外壳”
-  list.querySelectorAll('.selected-frame').forEach(frame => {
-    const inner = frame.firstElementChild;              // .update-item
-    if (inner) frame.replaceWith(inner);                // 解包
+  const list=document.getElementById('update-list');
+  if(!list)return;
+  let first=null;
+  list.querySelectorAll('.update-item').forEach(item=>{
+    const selected=item.dataset.date===dateStr;
+    item.classList.toggle('selected',selected);
+    item.setAttribute('aria-current',selected?'date':'false');
+    if(selected&&!first)first=item;
   });
-
-  // 2) 找到目标项
-  const item = Array.from(list.querySelectorAll('.update-item'))
-    .find(el => el.textContent.trim().startsWith(dateStr + '：'));
-  if (!item) return;
-
-  // 3) 若已在外壳中就不用重复包
-  if (item.parentElement && item.parentElement.classList.contains('selected-frame')) {
-    // 仍要保证滚动到可见
-    scrollItemIntoView(list, item.parentElement);
-    return;
-  }
-
-  // 4) 创建“黑框外壳”，把选中项包进去
-  const frame = document.createElement('div');
-  frame.className = 'selected-frame';      // 黑色外框容器
-  item.replaceWith(frame);
-  frame.appendChild(item);
-
-  // 5) 滚动到“接近中间”的位置（以外壳作为目标）
-  scrollItemIntoView(list, frame);
+  if(first&&list.getClientRects().length)scrollItemIntoView(list,first);
 }
-
-// 小工具：把目标滚到列表中间附近
-function scrollItemIntoView(list, target){
-  const top = target.offsetTop;
-  const bottom = top + target.offsetHeight;
-  const viewTop = list.scrollTop;
-  const viewBottom = viewTop + list.clientHeight;
-  if (top < viewTop || bottom > viewBottom){
-    list.scrollTo({
-      top: Math.max(0, top - (list.clientHeight - target.offsetHeight) / 2),
-      behavior: 'smooth'
-    });
-  }
+function scrollItemIntoView(list,target){
+  const a=list.getBoundingClientRect(),b=target.getBoundingClientRect();
+  if(b.top<a.top||b.bottom>a.bottom)list.scrollTo({top:Math.max(0,list.scrollTop+b.top-a.top-(list.clientHeight-b.height)/2),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }
 
 function syncSelectedToList(){
@@ -2057,7 +2027,7 @@ let infoRequest = 0;
 async function renderInfoPanel(dateStr){
   const requestId = ++infoRequest;
   const panelContent = document.getElementById('info-content');
-  if (panelContent) panelContent.textContent = '加载中…';
+  if (panelContent) { panelContent.innerHTML='<div class="panel-state"><span class="ui-spinner" aria-hidden="true"></span><span>加载中…</span></div>'; panelContent.setAttribute('aria-busy','true'); }
   const curUrl  = `data/frontline-${dateStr}.json`;
   const prevStr = getPrevAvailable(dateStr);
   const prevUrl = prevStr ? `data/frontline-${prevStr}.json` : null;
@@ -2066,7 +2036,7 @@ async function renderInfoPanel(dateStr){
   try{
     const r = await fetch(curUrl); if (!r.ok) throw 0;
     cur = await r.json();
-  }catch{ if (requestId === infoRequest && panelContent) panelContent.textContent = '无法读取当日统计'; return; }
+  }catch{ if (requestId === infoRequest && panelContent) {panelContent.textContent='无法读取当日统计';panelContent.removeAttribute('aria-busy');} return; }
 
   if (prevUrl){
     try{
@@ -2078,6 +2048,7 @@ async function renderInfoPanel(dateStr){
   }
   if (requestId !== infoRequest || dateStr !== loadedDateStr) return;
 
+  panelContent?.removeAttribute('aria-busy');
   const curSum  = sumAreasByType(cur);
   const prevSum = sumAreasByType(prev);
 
@@ -2265,7 +2236,7 @@ map.on('click', (e) => {
 const _fmtBar = document.createElement('div');
 _fmtBar.id = 'note-format-bar';
 _fmtBar.innerHTML = `
-  <select id="fmt-font">
+  <select id="fmt-font" aria-label="字体">
     <option value="">字体</option>
     <!-- 中文无衬线（推荐默认） -->
     <option value='"Noto Sans SC","PingFang SC","Microsoft YaHei","Source Han Sans SC","Hiragino Sans GB",Arial,Helvetica,sans-serif'>
@@ -2285,7 +2256,7 @@ _fmtBar.innerHTML = `
     <option value='Segoe UI,Arial,Helvetica,sans-serif'>Segoe UI</option>
     <option value='Helvetica,Arial,sans-serif'>Helvetica</option>
   </select>
-  <select id="fmt-size">
+  <select id="fmt-size" aria-label="字号">
     <option value="">字号</option>
     <option value="12">12</option>
     <option value="14">14</option>
@@ -2297,9 +2268,9 @@ _fmtBar.innerHTML = `
     <option value="32">32</option>
   </select>
   <span class="divider"></span>
-  <button id="fmt-bold"><b>B</b></button>
-  <button id="fmt-italic"><i>I</i></button>
-  <button id="fmt-underline"><u>U</u></button>
+  <button id="fmt-bold" title="粗体" aria-label="粗体"><b>B</b></button>
+  <button id="fmt-italic" title="斜体" aria-label="斜体"><i>I</i></button>
+  <button id="fmt-underline" title="下划线" aria-label="下划线"><u>U</u></button>
 `;
 document.body.appendChild(_fmtBar);
 
@@ -2355,10 +2326,10 @@ function showFormatBar(x, y){
   if (!bar) return;
   bar.style.display = 'flex';
   // 简单避让视口边缘
-  const w = 320, h = 42;
+  const {width:w,height:h} = bar.getBoundingClientRect();
   const vw = window.innerWidth, vh = window.innerHeight;
-  const left = Math.min(x, vw - w - 8);
-  const top  = Math.min(y, vh - h - 8);
+  const left = Math.max(8,Math.min(x, vw - w - 8));
+  const top  = Math.max(8,Math.min(y, vh - h - 8));
   bar.style.left = `${left}px`;
   bar.style.top  = `${top}px`;
 }
@@ -2431,7 +2402,7 @@ function applyUnderline(){ document.execCommand('underline'); }
 })();
 
 // Initialize after all declarations and handlers.
-loadAvailableDates().catch(err => { console.error(err); showMessage('地图初始化失败'); });
+loadAvailableDates().catch(err => { console.error(err); showMessage('地图初始化失败','error'); });
 
 // Keep native dock state synchronized with the actual visible panel.
 (() => {
@@ -2443,4 +2414,48 @@ loadAvailableDates().catch(err => { console.error(err); showMessage('地图初�
     const sync=()=>button.setAttribute('aria-expanded',String(!panel.classList.contains('hidden')));
     new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['class']});sync();
   }
+})();
+
+// Shared disclosure, focus restoration, and tooltip behavior; map tools retain their existing handlers.
+(() => {
+  const pairs=[['btn-geo','geo-panel'],['btn-updates','update-panel'],['btn-info','info-panel'],['btn-basemap','basemap-panel'],['btn-ruler','ruler-panel'],['btn-draw','draw-panel'],['open-calendar','calendar-popup']];
+  for(const [buttonId,panelId] of pairs){
+    const trigger=document.getElementById(buttonId),panel=document.getElementById(panelId);
+    if(!trigger||!panel)continue;
+    panel.setAttribute('role','region');
+    const heading=panel.querySelector('.calendar-header strong,.update-header strong,.update-header>span,.panel-title');
+    if(heading){heading.id=panelId+'-title';panel.setAttribute('aria-labelledby',heading.id);}
+    const close=panel.querySelector('.close-btn');
+    close?.addEventListener('click',()=>trigger.focus({preventScroll:true}));
+  }
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape'||e.defaultPrevented||noteEditing)return;
+    const open=pairs.find(([,id])=>!document.getElementById(id)?.classList.contains('hidden'));
+    if(open){e.preventDefault();closeAllPanelsExtended();document.getElementById(open[0])?.focus({preventScroll:true});}
+  });
+  document.querySelectorAll('button,.bm-item').forEach(makePressable);
+  const tip=document.getElementById('ui-tooltip');
+  let timer,owner=null;
+  function hide(){clearTimeout(timer);tip.hidden=true;owner=null;}
+  function show(el){
+    hide(); if(!el||el.disabled||!el.dataset.tooltip)return;
+    owner=el;timer=setTimeout(()=>{
+      if(owner!==el)return;
+      tip.textContent=el.dataset.tooltip;tip.hidden=false;
+      const b=el.getBoundingClientRect(),t=tip.getBoundingClientRect();
+      const sidebar=el.closest('#sidebar'),side=sidebar&&innerWidth>700;
+      const x=side?b.right+10:b.left+(b.width-t.width)/2;
+      const y=side?b.top+(b.height-t.height)/2:b.bottom+8;
+      tip.style.left=Math.max(8,Math.min(x,innerWidth-t.width-8))+'px';
+      tip.style.top=Math.max(8,Math.min(y,innerHeight-t.height-8))+'px';
+    },350);
+  }
+  document.querySelectorAll('button[title],.bm-item[title]').forEach(el=>{
+    el.dataset.tooltip=el.title;el.removeAttribute('title');
+    if(!el.getAttribute('aria-label'))el.setAttribute('aria-label',el.dataset.tooltip);
+    el.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')show(el)});
+    el.addEventListener('pointerleave',hide);
+    el.addEventListener('focus',()=>show(el));el.addEventListener('blur',hide);el.addEventListener('click',hide);
+  });
+  window.addEventListener('resize',hide,{passive:true});
 })();

@@ -4,14 +4,14 @@
 <head>
   <meta charset="UTF-8" />
   <title>Kalyna Battle Map</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
   <!-- Leaflet 样式 -->
   <link rel="stylesheet"
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
 
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
   
   <script>
     (function () {
@@ -80,7 +80,7 @@
     
       <div class="control-panel" aria-label="历史日期导航">
         <button type="button" id="prev-day" class="" title="上一更新日" aria-label="上一更新日"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
-        <div id="current-date" aria-live="polite">—</div>
+        <div class="date-stack"><span id="date-state">地图日期</span><div id="current-date" aria-live="polite">—</div></div>
         <button type="button" id="next-day" class="" title="下一更新日" aria-label="下一更新日"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
         <button type="button" id="open-calendar" class="" title="选择日期" aria-label="选择日期"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg></button>
         <button type="button" id="jump-latest" class="" title="最新日期" aria-label="最新日期"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 7-7 7m8-14 7 7-7 7"/></svg></button>
@@ -91,7 +91,7 @@
   <div id="calendar-popup" class="hidden">
     <div class="calendar-header">
       <strong>历史日期</strong>
-      <button id="close-calendar" class="close-btn" type="button" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <button id="close-calendar" class="close-btn" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <input type="date" id="date-picker" aria-label="历史日期" />
     <button id="today-button">最新更新</button>
@@ -101,7 +101,7 @@
   <div id="update-panel" class="hidden">
     <div class="update-header">
       <strong>更新概要</strong>
-      <button id="close-update-panel" class="close-btn" type="button" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <button id="close-update-panel" class="close-btn" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div id="update-list" class="update-list">
 
@@ -112,7 +112,7 @@
   <div id="info-panel" class="hidden">
     <div class="update-header">
       <span>领土信息</span>
-      <button id="close-info-panel" class="close-btn" type="button" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <button id="close-info-panel" class="close-btn" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div id="info-content" class="update-list"></div>
   </div>
@@ -121,7 +121,7 @@
   <div id="geo-panel" class="hidden">
     <div class="update-header">
       <span>经纬度定位</span>
-      <button id="close-geo-panel" class="close-btn" type="button" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <button id="close-geo-panel" class="close-btn" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
   
     <div class="geo-form">
@@ -137,7 +137,7 @@
   <div id="ruler-panel" class="hidden">
     <div class="update-header">
       <strong>测量</strong>
-      <button id="close-ruler-panel" class="close-btn" type="button" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <button id="close-ruler-panel" class="close-btn" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="ruler-body">
       <p class="hint">左键添加测量点，再次点击第一个点闭合以测量面积，测量点可以拖动</p>
@@ -158,7 +158,7 @@
   <div id="draw-panel" class="hidden">
     <div class="update-header">
       <strong>绘图</strong>
-        <button id="close-draw-panel" class="close-btn" type="button" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        <button id="close-draw-panel" class="close-btn" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
   
     <div class="draw-toolbar">
@@ -196,13 +196,15 @@
   </div>
 
   <div id="map"></div>
+  <div id="map-toast" class="map-toast hidden" role="status" aria-live="polite" aria-atomic="true"><span class="toast-symbol" aria-hidden="true"></span><span class="toast-text"></span></div>
+  <div id="ui-tooltip" role="tooltip" hidden></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mgrs@1.0.0/dist/mgrs.min.js"></script>
   <script src="https://unpkg.com/leaflet-image/leaflet-image.js"></script>
 
-  <script src="main.js"></script>
-  <script type="module" src="assets/glass-loader.js?v=2"></script>
+  <script src="main.js?v=3"></script>
+  <script type="module" src="assets/glass-loader.js?v=3"></script>
 </body>
 </html>

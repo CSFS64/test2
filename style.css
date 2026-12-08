@@ -1,11 +1,11 @@
 /* Kalyna v2 — continuous glass surfaces, quiet controls, responsive dock. */
 @font-face{font-family:Ethnocentric;src:url('./fonts/Ethnocentric-Regular.woff') format('woff');font-display:swap}
 :root{
-  color-scheme:light;--ink:#17221f;--muted:#46564f;--surface:rgba(250,252,248,.54);
-  --panel:rgba(250,252,248,.85);--rim:rgba(255,255,255,.68);--line:rgba(25,40,35,.12);
+  color-scheme:light;--ink:#17221f;--muted:#46564f;--surface:rgba(250,252,248,.68);
+  --panel:rgba(250,252,248,.91);--rim:rgba(255,255,255,.68);--line:rgba(25,40,35,.12);
   --control:rgba(255,255,255,.33);--hover:rgba(255,255,255,.69);--active:rgba(255,255,255,.84);
   --accent:#23644c;--focus:#146fca;--shadow:0 4px 16px #18282021,0 1px 4px #14251c16;
-  --gap:20px;--dock:54px;--header:56px;--radius:24px;--ease:cubic-bezier(.23,1,.32,1);
+  --gap:16px;--dock:56px;--header:60px;--radius:24px;--ease:cubic-bezier(.23,1,.32,1);--fast:160ms;--normal:240ms;--select:#deeee7;--select-ink:#225d47;--error:#a83e37;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -262,7 +262,7 @@ button:active:not(:disabled),.button-pressable.is-pressed{transform:scale(.94)}
 /* A restrained upstream glass canvas adds edge optics without obscuring the actual map.
    The browser's native backdrop is kept as the live base even when the upstream snapshot is stale. */
 .map-page [data-glass-host][data-glass-ready]{background:var(--surface)!important;border-color:var(--rim)!important;box-shadow:var(--shadow)!important;backdrop-filter:blur(14px) saturate(155%)!important;-webkit-backdrop-filter:blur(14px) saturate(155%)!important}
-.map-page [data-glass-host]>canvas{opacity:.30;pointer-events:none!important}
+.map-page [data-glass-host]>canvas{opacity:.22;pointer-events:none!important}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--surface:#e6eae2e8;--panel:#f3f6f0f2}}
 @media(max-width:700px){
   :root{--gap:12px;--header:48px;--dock:54px}
@@ -281,3 +281,51 @@ button:active:not(:disabled),.button-pressable.is-pressed{transform:scale(.94)}
 @media(max-width:350px){.icon{width:33px;height:38px}.control-panel button{width:33px}.draw-tool svg{width:16px;height:16px}}
 @media(max-height:430px) and (min-width:701px){:root{--gap:10px;--header:46px}.icon{height:34px;width:36px}#sidebar{top:calc(var(--gap) + var(--header) + 8px);transform:none;max-height:calc(100dvh - var(--header) - 52px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* V3 shared interaction system. Native controls, one glass layer per surface. */
+.date-stack{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:116px}
+#date-state{font-size:10px;line-height:1.2;letter-spacing:.04em;font-weight:600;color:var(--muted)}
+#current-date{line-height:1.25;font-size:15px}
+.icon,.control-panel button,.close-btn,.draw-tool,.draw-actions button,.coord-copy,.ruler-actions .mini,#today-button,.geo-go,.bm-item,#note-format-bar button,#note-format-bar select{transition:background-color var(--fast) var(--ease),color var(--fast) var(--ease),transform var(--normal) var(--ease),opacity var(--fast) ease}
+button:active:not(:disabled),.button-pressable.is-pressed{transform:scale(.96)}
+button:disabled{opacity:.35;cursor:default}
+button:disabled:hover{background:transparent}
+button[aria-busy=true]{opacity:.55;cursor:progress}
+.icon[aria-expanded=true],.icon[aria-pressed=true],.control-panel button[aria-expanded=true],.draw-tool.selected,.draw-tool[aria-pressed=true],#basemap-panel .bm-item.selected{background:var(--select);color:var(--select-ink);box-shadow:inset 0 0 0 1px #23644c1c}
+.icon.has-new-update::after{content:'';position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#de7b24;box-shadow:0 0 0 2px #ffffffb0}
+.calendar-header,.update-header,.panel-header{min-height:38px;padding-bottom:10px;border-bottom:1px solid var(--line);font-size:16px;letter-spacing:.01em}
+.calendar-header strong,.update-header strong,.update-header>span,.panel-title{font-weight:650}
+.close-btn{width:34px;height:34px;background:#ffffff60}
+#today-button,.geo-go{background:var(--select-ink);color:#fff;border-color:transparent;min-height:42px}
+#today-button:hover,.geo-go:hover{background:#1b4b39}
+#geo-input,#date-picker{min-height:42px;border-radius:12px;box-shadow:none}
+#geo-input:focus,#date-picker:focus{border-color:var(--focus)}
+.update-list{gap:5px}
+.update-item{display:flex;flex-direction:column;gap:5px;border:0;border-radius:12px;padding:11px 12px;line-height:1.6}
+.update-date{font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--muted);letter-spacing:.035em}
+.update-summary{font-size:13px}
+.update-item.selected{background:var(--select);box-shadow:inset 3px 0 0 var(--accent)}
+.update-item.selected .update-date{color:var(--select-ink)}
+.draw-tool-row{gap:4px;padding:4px}
+.draw-tool{height:40px}
+.draw-actions button{height:40px;background:#ffffff5c}
+.draw-color{max-width:26px;min-height:22px;box-shadow:none}
+.draw-color[aria-pressed=true]{outline:2px solid var(--select-ink);outline-offset:2px}
+#note-format-bar{padding:6px;gap:5px;max-width:calc(100vw - 16px)}
+#note-format-bar select{max-width:120px;min-height:34px}
+#note-format-bar button{min-height:34px;min-width:34px;background:transparent;border:0}
+#note-format-bar .divider{flex:none}
+.panel-state{display:flex;justify-content:center;align-items:center;gap:10px;padding:26px 8px;color:var(--muted);font-size:13px}
+.ui-spinner{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--select-ink);border-radius:50%;animation:ui-spin .75s linear infinite}
+@keyframes ui-spin{to{transform:rotate(360deg)}}
+.map-toast{display:flex;align-items:center;gap:10px;padding:12px 17px;background:var(--panel);text-align:left;max-width:min(460px,calc(100vw - 24px));box-shadow:var(--shadow);border-radius:20px;animation:fade-in var(--fast) ease both;min-height:44px}
+.toast-symbol{width:20px;height:20px;border-radius:50%;background:var(--select);color:var(--select-ink);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.toast-symbol::before{content:'i'}
+.map-toast[data-kind=success] .toast-symbol::before{content:'✓'}
+.map-toast[data-kind=error] .toast-symbol{background:#fae1de;color:var(--error)}
+.map-toast[data-kind=error] .toast-symbol::before{content:'!'}
+#ui-tooltip{position:fixed;z-index:100000;pointer-events:none;padding:7px 11px;border:1px solid var(--rim);border-radius:10px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);font-size:12px;white-space:nowrap;backdrop-filter:blur(14px)}
+#ui-tooltip[hidden]{display:none}
+@media(min-width:701px) and (max-width:930px){.top-panel{justify-content:space-between}.control-panel{left:auto;right:0;transform:none}}
+@media(max-width:700px){.date-stack{min-width:100px;gap:1px}#current-date{font-size:13px}#date-state{font-size:9px}.draw-tool{height:36px}.close-btn{width:34px;height:34px}.top-panel{gap:6px}.map-toast{border-radius:16px}}
+@media(prefers-reduced-motion:reduce){.ui-spinner{animation:none}}
