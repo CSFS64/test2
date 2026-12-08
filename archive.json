@@ -638,9 +638,12 @@
     }
   ],
   "sync": {
-    "lastAttemptAt": "2026-12-08T12:37:46.599Z",
+    "lastAttemptAt": "2026-12-08T22:39:05.224Z",
     "lastSuccessfulSyncAt": "2026-12-08T12:37:46.599Z",
-    "status": "ok",
-    "errors": {}
+    "status": "error",
+    "errors": {
+      "daily": "Stale or unexpected report date",
+      "prev_day": "Stale or unexpected report date"
+    }
   }
 }
