@@ -2531,3 +2531,17 @@ loadAvailableDates().catch(err => { console.error(err); showMessage('地图初�
   const list=document.getElementById('update-list');
   if(list)new ResizeObserver(()=>{if(!updatePanel.classList.contains('hidden'))setSelectedUpdateItem(requestedDateStr||loadedDateStr,false);}).observe(list);
 })();
+
+// Keep decorative WebGL overdraw out of the scrollable content box. The outer
+// glass host is clipped; only the real content can scroll on short viewports.
+(() => {
+  for(const id of ["calendar-popup","geo-panel","ruler-panel","draw-panel","basemap-panel"]){
+    const panel=document.getElementById(id);if(!panel)continue;
+    const header=panel.firstElementChild;if(!header)continue;
+    const body=document.createElement('div');body.className='panel-scroll';
+    while(header.nextSibling)body.appendChild(header.nextSibling);
+    panel.appendChild(body);
+  }
+  const dock=document.getElementById('sidebar');
+  if(dock){const body=document.createElement('div');body.className='dock-scroll';while(dock.firstChild)body.appendChild(dock.firstChild);dock.appendChild(body);}
+})();

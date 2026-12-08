@@ -39,6 +39,9 @@ try{
   assert.equal(await page.evaluate(()=>typeof window.mgrs?.forward),'function','local MGRS library must load');
   await page.waitForFunction(()=>/^\d{4}-\d{2}-\d{2}$/.test(document.querySelector('#current-date').textContent),{},{timeout:30000});
   await page.locator('#open-calendar').click();
+  await page.waitForFunction(()=>document.querySelector('#calendar-popup').hasAttribute('data-glass-ready'),{},{timeout:15000});
+  assert.equal(await page.locator('#calendar-popup').evaluate(el=>getComputedStyle(el).overflowY),'clip');
+  assert.equal(await page.locator('#calendar-popup').evaluate(el=>{el.scrollTop=100;el.scrollLeft=100;return el.scrollTop+el.scrollLeft}),0);
   assert.equal(await page.locator('.cal-day').count(),42);
   assert.equal(await page.locator('input[type=date]').count(),0);
   assert.ok(await page.locator('.cal-day.available').count()>0);
@@ -49,6 +52,8 @@ try{
   await page.locator('#btn-updates').click();
   const updates=page.locator('.update-item');assert.ok(await updates.count()>0);
   await updates.first().click();assert.equal(await page.locator('.update-lens').count(),1);
+  assert.ok(await page.locator('#update-list').evaluate(el=>el.scrollHeight>el.clientHeight));
+  assert.ok(await page.locator('#update-list').evaluate(el=>{el.scrollTop=100;return el.scrollTop>0}));
   await page.locator('#btn-basemap').click();
   await page.locator('.bm-item[data-key=standard]').click();
   assert.equal(await page.locator('.bm-item[data-key=standard]').getAttribute('aria-checked'),'true');
@@ -58,6 +63,8 @@ try{
   assert.equal(await page.locator('#geo-input').getAttribute('aria-invalid'),'true');
   await page.locator('#geo-input').fill('');assert.equal(await page.locator('#geo-input').getAttribute('aria-invalid'),null);
   await page.locator('#btn-draw').click();
+  assert.equal(await page.locator('#draw-panel').evaluate(el=>getComputedStyle(el).overflowY),'clip');
+  assert.equal(await page.locator('#draw-panel .panel-scroll').count(),1);
   await page.locator('.draw-tool[data-tool=line]').click();assert.equal(await page.locator('.draw-tool[data-tool=line]').getAttribute('aria-checked'),'true');
   await page.locator('#draw-colors button').nth(3).click();assert.equal(await page.locator('#draw-colors button').nth(3).getAttribute('aria-checked'),'true');
   await page.locator('#draw-weight').focus();await page.keyboard.press('End');
