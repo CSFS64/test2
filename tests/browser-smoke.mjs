@@ -52,6 +52,35 @@ try{
   assert.equal(await page.locator('#calendar-popup').isVisible(),true);
   await page.locator('#close-calendar').click();
   await page.locator('#calendar-popup').waitFor({state:'hidden'});
+  // Track actual rendered panel count through the entire transition, not just classes at the end.
+  await page.evaluate(()=>{
+    const ids=['geo-panel','update-panel','info-panel','basemap-panel','ruler-panel','draw-panel','calendar-popup'];
+    window.motionTrace=[];
+    const sample=()=>window.motionTrace.push(ids.filter(id=>getComputedStyle(document.getElementById(id)).display!=='none'));
+    window.motionObserver=new MutationObserver(sample);
+    for(const id of ids)window.motionObserver.observe(document.getElementById(id),{attributes:true,attributeFilter:['class','data-motion']});
+    sample();
+  });
+  await page.locator('#btn-geo').click();
+  await page.waitForFunction(()=>document.getElementById('geo-panel').dataset.motion==='open');
+  await page.evaluate(()=>document.getElementById('btn-updates').click());
+  await page.waitForFunction(()=>document.getElementById('geo-panel').dataset.motion==='closing');
+  assert.equal(await page.locator('#update-panel').isVisible(),false);
+  assert.equal(await page.locator('#geo-panel').isVisible(),true);
+  await page.waitForFunction(()=>document.getElementById('update-panel').dataset.motion==='open');
+  assert.equal(await page.locator('#geo-panel').isVisible(),false);
+  // While one panel is closing, the last requested destination wins.
+  await page.evaluate(()=>{
+    document.getElementById('btn-geo').click();
+    document.getElementById('btn-info').click();
+    document.getElementById('btn-basemap').click();
+  });
+  await page.waitForFunction(()=>document.getElementById('basemap-panel').dataset.motion==='open');
+  assert.equal(await page.locator('#geo-panel').isVisible(),false);
+  assert.equal(await page.locator('#info-panel').isVisible(),false);
+  assert.ok(await page.evaluate(()=>{window.motionObserver.disconnect();return window.motionTrace.every(v=>v.length<=1)}));
+  await page.locator('#btn-basemap').click();
+  await page.waitForFunction(()=>document.getElementById('basemap-panel').dataset.motion==='closed');
   await page.locator('#btn-updates').click();
   const updates=page.locator('.update-item');assert.ok(await updates.count()>0);
   await updates.first().click();assert.equal(await page.locator('.update-lens').count(),1);
@@ -89,6 +118,7 @@ try{
   await page.keyboard.press('Escape');
   await page.setViewportSize({width:375,height:812});
   await page.locator('#open-calendar').click();
+  await page.waitForFunction(()=>document.getElementById('calendar-popup').dataset.motion==='open');
   const r=await page.locator('#calendar-popup').boundingBox();assert.ok(r.x>=0&&r.x+r.width<=376&&r.y>=0&&r.y+r.height<=813);
   await page.close();
   const {defaultBrowserType,...mobileOptions}=devices['iPhone 13'];
@@ -102,7 +132,7 @@ try{
   });
   await mobile.goto(url+'/?embed=1');
   await mobile.waitForFunction(()=>/^\d{4}-\d{2}-\d{2}$/.test(document.querySelector('#current-date').textContent),{},{timeout:30000});
-  const checkBounds=async(sel)=>{const r=await mobile.locator(sel).boundingBox(),v=mobile.viewportSize();assert.ok(r&&r.x>=-1&&r.y>=-1&&r.x+r.width<=v.width+1&&r.y+r.height<=v.height+1,sel+' out of viewport '+JSON.stringify(r));};
+  const checkBounds=async(sel)=>{if(sel.startsWith('#')&&sel!=='#sidebar')await mobile.waitForFunction(id=>document.getElementById(id)?.dataset.motion==='open',sel.slice(1));const r=await mobile.locator(sel).boundingBox(),v=mobile.viewportSize();assert.ok(r&&r.x>=-1&&r.y>=-1&&r.x+r.width<=v.width+1&&r.y+r.height<=v.height+1,sel+' out of viewport '+JSON.stringify(r));};
   for(const sel of ['.logo-bar','.control-panel','#sidebar'])await checkBounds(sel);
   assert.equal(await mobile.locator('#sidebar .dock-label:visible').count(),7);
   const rail=await mobile.locator('#sidebar').boundingBox(),timeline=await mobile.locator('.control-panel').boundingBox();

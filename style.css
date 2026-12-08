@@ -720,3 +720,12 @@ button[aria-busy=true]{opacity:.55;cursor:progress}
 @media(prefers-reduced-motion:reduce){
  :is(#calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel),#sidebar .icon::before,#open-calendar::after{transition:none!important;translate:0 0}
 }
+
+/* V8: one motion controller owns display, opacity, translation and scale.
+   WAAPI holds the real panel in the DOM until the exit has fully completed. */
+:is(#calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel)[data-motion]{
+ animation:none!important;transition:none!important;transform-origin:center;translate:0 0;scale:1;opacity:1;
+}
+:is(#calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel)[data-motion].hidden{display:none!important}
+[data-motion=opening],[data-motion=closing]{pointer-events:none!important;will-change:scale,translate,opacity}
+#sidebar .icon::before,#open-calendar::after{transition:opacity 245ms cubic-bezier(.2,.7,.2,1),transform 320ms cubic-bezier(.16,1.22,.3,1)}
