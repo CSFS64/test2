@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client';
 import { createPortal } from 'react-dom';
 import { GlassLayer } from './vendor/glass-layer';
 import { installPopupBridge } from './popup-bridge';
-import { installSbsPickerGlass } from './sbs-picker-glass';
 import { installSegmentLens } from './segment-lens';
 import { stepSpring } from './vendor/controls/glass/physics';
 
@@ -13,7 +12,7 @@ const mapPage=document.body.classList.contains('map-page');
 const touchLayout=matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)');
 const panelSelector='#calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel';
 const selectors=mapPage?'#sidebar,.logo-bar,.control-panel,#map-toast':'.top,.leftInner';
-if(mapPage){installPopupBridge();installSbsPickerGlass();}
+if(mapPage)installPopupBridge();
 const mount=document.createElement('div');
 mount.hidden=true;document.body.append(mount);
 const root=createRoot(mount);

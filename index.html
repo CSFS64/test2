@@ -11,7 +11,7 @@
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
 
-  <link rel="stylesheet" href="style.css?v=9.7" />
+  <link rel="stylesheet" href="style.css?v=9.7.1" />
   
   <script>
     (function () {
@@ -133,8 +133,10 @@
           <svg class="sbs-picker-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
         </button>
         <div id="sbs-period-menu" class="sbs-picker-menu" role="group" aria-label="统计日期选项" hidden>
-          <div id="sbs-period-options" class="sbs-period-options"></div>
-          <div class="sbs-update-detail">数据最后更新：<time id="sbs-last-update">—</time></div>
+          <div class="sbs-menu-body"><div class="sbs-menu-inner">
+            <div id="sbs-period-options" class="sbs-period-options"></div>
+            <div class="sbs-update-detail">数据最后更新：<time id="sbs-last-update">—</time></div>
+          </div></div>
         </div>
       </div>
       <div class="sbs-picker" id="sbs-unit-picker">
@@ -143,7 +145,9 @@
           <span id="sbs-selected-unit" class="sbs-picker-value">全部单位</span>
           <svg class="sbs-picker-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
         </button>
-        <div id="sbs-scope" class="sbs-units sbs-picker-menu" role="group" aria-label="报告单位" hidden></div>
+        <div id="sbs-scope" class="sbs-picker-menu" role="group" aria-label="报告单位" hidden>
+          <div class="sbs-menu-body"><div class="sbs-menu-inner sbs-units" id="sbs-unit-options"></div></div>
+        </div>
       </div>
       <div id="sbs-report"></div>
       <div class="sbs-source-card">
@@ -247,7 +251,7 @@
   <script src="https://unpkg.com/leaflet-image/leaflet-image.js"></script>
 
   <script src="main.js?v=9.5"></script>
-  <script type="module" src="assets/sbs/statistics.js?v=7"></script>
-  <script type="module" src="assets/glass-loader.js?v=9.7"></script>
+  <script type="module" src="assets/sbs/statistics.js?v=8"></script>
+  <script type="module" src="assets/glass-loader.js?v=9.7.1"></script>
 </body>
 </html>

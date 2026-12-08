@@ -34,16 +34,46 @@ import {utcDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,ex
   let chosen='all',archive=null,request=null,active=false,loadedAt=0,cacheMode='local',period='latest',customFrom=utcDate(),customTo=utcDate();
   const dateToggle=document.getElementById('sbs-period-toggle'),unitToggle=document.getElementById('sbs-unit-toggle'),dateMenu=document.getElementById('sbs-period-menu'),dateOptions=document.getElementById('sbs-period-options'),periodLabel=document.getElementById('sbs-period-label'),periodCaption=document.getElementById('sbs-period-caption'),unitLabel=document.getElementById('sbs-selected-unit'),unitIcon=document.getElementById('sbs-selected-icon');
   let openPicker=null,menuKey='',reportDay=utcDate();
+  const unitOptions=document.getElementById('sbs-unit-options');
   const pickers={date:[dateToggle,dateMenu],unit:[unitToggle,scope]};
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const closeTimers=new WeakMap();
   function setPicker(key,restoreFocus=false){
     const previous=openPicker;openPicker=key;
     for(const [name,[toggle,menu]] of Object.entries(pickers)){
-      toggle.setAttribute('aria-expanded',String(name===key));menu.hidden=name!==key;
-      if(name===key){window.kalynaSbsGlassOpen?.(toggle,menu);}
-      else window.kalynaSbsGlassClose?.(menu);
+      const opening=name===key;
+      if(opening=== (toggle.getAttribute('aria-expanded')==='true'))continue;
+      clearTimeout(closeTimers.get(menu));
+      toggle.setAttribute('aria-expanded',String(opening));
+      const host=toggle.closest('.sbs-picker');
+      if(opening){
+        menu.hidden=false;menu.inert=false;
+        // Establish the collapsed geometry before transitioning, even on the first open.
+        if(!host.hasAttribute('data-expanded'))void menu.offsetHeight;
+        host.setAttribute('data-expanded','');
+      }else{
+        menu.inert=true;host.removeAttribute('data-expanded');
+        const finish=()=>{
+          if(toggle.getAttribute('aria-expanded')==='false'){
+            menu.hidden=true;
+            panel.dispatchEvent(new Event('glass-measure'));
+          }
+        };
+        if(motion.matches||!active||sbs.classList.contains('hidden'))finish();
+        else closeTimers.set(menu,setTimeout(finish,230));
+      }
     }
     if(restoreFocus&&previous)pickers[previous][0].focus({preventScroll:true});
     panel.dispatchEvent(new Event('glass-measure'));
+  }
+  for(const [toggle,menu] of Object.values(pickers)){
+    menu.inert=true;
+    menu.addEventListener('transitionend',e=>{
+      if(e.target===menu&&e.propertyName==='grid-template-rows'&&toggle.getAttribute('aria-expanded')==='false'){
+        clearTimeout(closeTimers.get(menu));menu.hidden=true;
+        panel.dispatchEvent(new Event('glass-measure'));
+      }
+    });
   }
   for(const [key,[toggle]] of Object.entries(pickers))toggle.addEventListener('click',()=>setPicker(openPicker===key?null:key));
   document.addEventListener('pointerdown',e=>{if(openPicker&&!e.target.closest?.('.sbs-picker'))setPicker(null)},true);
@@ -77,7 +107,7 @@ import {utcDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,ex
     if(key!==menuKey){
       menuKey=key;dateOptions.replaceChildren();
       for(const [id,label] of opts){
-        const b=create('button','sbs-period-option',label);b.type='button';b.dataset.period=id;b.dataset.glassItem='';b.style.setProperty('--glass-i',String(dateOptions.children.length));
+        const b=create('button','sbs-period-option',label);b.type='button';b.dataset.period=id;
         b.addEventListener('click',()=>{period=id;setPicker(null,true);render();});
         dateOptions.append(b);
       }
@@ -86,11 +116,11 @@ import {utcDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,ex
   }
   const buttons=new Map();
   for(const [id,name,icon] of units){
-    const button=create('button','sbs-unit',undefined);button.type='button';button.dataset.unit=id;button.dataset.glassItem='';button.style.setProperty('--glass-i',String(scope.children.length));button.setAttribute('aria-label',name);button.setAttribute('aria-pressed',String(id==='all'));
+    const button=create('button','sbs-unit',undefined);button.type='button';button.dataset.unit=id;button.setAttribute('aria-label',name);button.setAttribute('aria-pressed',String(id==='all'));
     const graphic=create('span',icon===null?'sbs-usf-mark':'sbs-unit-icon');
     if(icon!==null)graphic.style.backgroundPosition=(-(icon%4)*32)+'px '+(-Math.floor(icon/4)*32)+'px';
     graphic.setAttribute('aria-hidden','true');
-    button.append(graphic,create('span','sbs-unit-name',name));scope.append(button);buttons.set(id,button);
+    button.append(graphic,create('span','sbs-unit-name',name));unitOptions.append(button);buttons.set(id,button);
     button.addEventListener('click',()=>{chosen=id;for(const [k,b] of buttons)b.setAttribute('aria-pressed',String(k===id));setPicker(null,true);render();});
   }
   const cell=(label,n)=>{const el=create('div','sbs-metric');el.append(create('strong','',fmt(n)),create('span','',label));return el};

@@ -171,13 +171,24 @@ try{
   assert.match(await page.locator('#sbs-period-caption').innerText(),/北京时间/);
   assert.match(await page.locator('.sbs-table').innerText(),/Geran及 Gerbera 无人机/);
   await page.locator('#sbs-period-toggle').click();
-  assert.equal(await page.locator('#sbs-period-menu').isVisible(),true);
+  await page.locator('#sbs-period-menu').waitFor({state:'visible'});
+  await page.waitForFunction(()=>getComputedStyle(document.getElementById('sbs-period-menu')).opacity==='1');
   assert.equal(await page.locator('#sbs-last-update').innerText(),'—');
+  assert.equal(await page.locator('#sbs-time-picker canvas').count(),0,'nested canvas must not obscure labels or add overflow');
+  assert.ok(await page.locator('#sbs-period-label').isVisible());
+  assert.equal(await page.locator('#sbs-content').evaluate(e=>getComputedStyle(e).scrollbarWidth),'none');
+  assert.ok(await page.locator('#sbs-content').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'statistics should not overflow horizontally');
+  assert.ok(await page.locator('#sbs-period-menu').evaluate(e=>getComputedStyle(e).overflowY==='visible'),'menu has no independent scroll area');
   await page.locator('#sbs-unit-toggle').click();
-  assert.equal(await page.locator('#sbs-period-menu').isVisible(),false);
-  assert.equal(await page.locator('#sbs-scope').isVisible(),true);
+  await page.locator('#sbs-period-menu').waitFor({state:'hidden'});
+  await page.locator('#sbs-scope').waitFor({state:'visible'});
+  await page.waitForFunction(()=>getComputedStyle(document.getElementById('sbs-scope')).opacity==='1');
+  assert.equal(await page.locator('#sbs-unit-picker canvas').count(),0);
   await page.keyboard.press('Escape');
-  assert.equal(await page.locator('#sbs-scope').isVisible(),false);
+  assert.equal(await page.locator('#sbs-unit-toggle').getAttribute('aria-expanded'),'false');
+  assert.equal(await page.locator('#sbs-scope').getAttribute('hidden'),null,'closing menu stays mounted during shrink');
+  await page.locator('#sbs-scope').waitFor({state:'hidden'});
+
   await page.locator('#sbs-period-toggle').click();
   await page.locator('[data-period=today]').click();
   assert.match(await page.locator('.sbs-empty').innerText(),/不代表数值为零/);
