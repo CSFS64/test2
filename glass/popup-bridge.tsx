@@ -1,0 +1,62 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {createPortal,flushSync} from 'react-dom';
+import {getGlassEngine} from './vendor/engine';
+import {GlassPopupAnchor,GlassPopupSurface,useGlassPopup} from './vendor/glass-popup';
+
+// The original kit renders its own growing outline on the existing DOM panel.
+// The map owns focus, positioning, tool state and the serial queue; the kit owns motion.
+function Pair({button,panel}:{button:HTMLElement,panel:HTMLElement}){
+  const popup=useGlassPopup({opening:'grow',tempo:'quick'});
+  return <>{createPortal(<GlassPopupAnchor popup={popup}/>,button)}
+    {createPortal(<GlassPopupSurface popup={popup}/>,panel)}</>;
+}
+export function installPopupBridge(){
+  const mount=document.createElement('div');mount.hidden=true;document.body.append(mount);
+  const root=createRoot(mount);
+  let active:{button:HTMLElement,panel:HTMLElement}|null=null;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  function cleanup(){
+    if(!active)return;
+    const {panel,button}=active;
+    flushSync(()=>root.render(null));
+    for(const k of ['glassHost','glassReady','glassAnchor','glassMorphing','glassLabel','glassTone','glassTempo','popupAnchor'])delete button.dataset[k];
+    for(const k of ['glassPopup','glassSkip','glassOff','glassTone','popupNative','popupSettled','open','endingStyle','closed'])delete panel.dataset[k];
+    for(const k of ['--glass-out','--glass-items','--glass-gap','--glass-fade'])panel.style.removeProperty(k);
+    const list=panel.querySelector<HTMLElement>('[data-glass-list]');
+    if(list)for(const k of ['--glass-clip','--glass-soft','--glass-ride-x','--glass-ride-y','--glass-zoom','--glass-list-lit'])list.style.removeProperty(k);
+    active=null;
+  }
+  function wait(panel:HTMLElement,goal:string){
+    return new Promise<boolean>(resolve=>{
+      let timer:number,observer:MutationObserver;
+      const finish=(ok:boolean)=>{clearTimeout(timer);observer.disconnect();resolve(ok)};
+      const check=()=>{if(panel.dataset.popupSettled===goal)finish(true);else if(panel.hasAttribute('data-glass-off'))finish(false)};
+      observer=new MutationObserver(check);
+      observer.observe(panel,{attributes:true,attributeFilter:['data-popup-settled','data-glass-off']});
+      // A lost GPU or suspended renderer must never strand an inert map panel.
+      timer=window.setTimeout(()=>finish(false),4500);check();
+    });
+  }
+  (window as any).kalynaPopupMotion=async(button:HTMLElement,panel:HTMLElement,opening:boolean)=>{
+    if(opening){
+      cleanup();
+      if(reduced.matches||!getGlassEngine()){panel.dataset.popupMode='fallback';return false}
+      active={button,panel};panel.dataset.popupNative='';panel.dataset.glassPopup='';panel.dataset.glassSkip='';
+      panel.dataset.popupMode='grow';
+      button.dataset.glassHost='';button.dataset.popupAnchor='';
+      delete panel.dataset.popupSettled;
+      panel.setAttribute('data-open','');
+      flushSync(()=>root.render(<Pair button={button} panel={panel}/>));
+      const ok=await wait(panel,'open');
+      if(!ok){cleanup();panel.dataset.popupMode='fallback';return false}
+      return true;
+    }
+    if(!active||active.panel!==panel)return false;
+    delete panel.dataset.popupSettled;panel.removeAttribute('data-open');panel.setAttribute('data-ending-style','');
+    const ok=await wait(panel,'closed');
+    if(!ok){cleanup();panel.dataset.popupMode='fallback'}
+    return ok;
+  };
+  (window as any).kalynaPopupRelease=cleanup;
+}

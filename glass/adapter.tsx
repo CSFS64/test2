@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { createPortal } from 'react-dom';
 import { GlassLayer } from './vendor/glass-layer';
+import { installPopupBridge } from './popup-bridge';
 import { installSegmentLens } from './segment-lens';
 import { stepSpring } from './vendor/controls/glass/physics';
 
@@ -9,7 +10,8 @@ import { stepSpring } from './vendor/controls/glass/physics';
 // content panels; never put a second lens on individual controls inside the dock.
 const mapPage=document.body.classList.contains('map-page');
 const panelSelector='#calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel';
-const selectors=mapPage?'#sidebar,.logo-bar,.control-panel,'+panelSelector+',#map-toast':'.top,.leftInner';
+const selectors=mapPage?'#sidebar,.logo-bar,.control-panel,#map-toast':'.top,.leftInner';
+if(mapPage)installPopupBridge();
 const mount=document.createElement('div');
 mount.hidden=true;document.body.append(mount);
 const root=createRoot(mount);

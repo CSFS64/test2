@@ -39,8 +39,11 @@ try{
   assert.equal(await page.evaluate(()=>typeof window.mgrs?.forward),'function','local MGRS library must load');
   await page.waitForFunction(()=>/^\d{4}-\d{2}-\d{2}$/.test(document.querySelector('#current-date').textContent),{},{timeout:30000});
   await page.locator('#open-calendar').click();
-  await page.waitForFunction(()=>document.querySelector('#calendar-popup').hasAttribute('data-glass-ready'),{},{timeout:15000});
-  assert.equal(await page.locator('#calendar-popup').evaluate(el=>getComputedStyle(el).overflowY),'clip');
+  await page.waitForFunction(()=>document.querySelector('#calendar-popup').dataset.motion==='open',{},{timeout:15000});
+  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-mode'),'grow','upstream native grow must be used');
+  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-settled'),'open');
+  assert.equal(await page.locator('#calendar-popup > canvas').count(),1);
+  assert.equal(await page.locator('#calendar-popup').evaluate(el=>getComputedStyle(el).overflowY),'visible');
   assert.equal(await page.locator('#calendar-popup').evaluate(el=>{el.scrollTop=100;el.scrollLeft=100;return el.scrollTop+el.scrollLeft}),0);
   assert.equal(await page.locator('.cal-day').count(),42);
   assert.equal(await page.locator('input[type=date]').count(),0);
@@ -69,6 +72,7 @@ try{
   assert.equal(await page.locator('#geo-panel').isVisible(),true);
   await page.waitForFunction(()=>document.getElementById('update-panel').dataset.motion==='open');
   assert.equal(await page.locator('#geo-panel').isVisible(),false);
+  assert.equal(await page.locator('#update-panel').getAttribute('data-popup-mode'),'grow');
   // While one panel is closing, the last requested destination wins.
   await page.evaluate(()=>{
     document.getElementById('btn-geo').click();
@@ -110,7 +114,9 @@ try{
   assert.equal(await page.locator('#geo-input').inputValue(),'');
   await page.waitForFunction(()=>!document.getElementById('geo-input').hasAttribute('aria-invalid'));
   await page.locator('#btn-draw').click();
-  assert.equal(await page.locator('#draw-panel').evaluate(el=>getComputedStyle(el).overflowY),'clip');
+  await page.waitForFunction(()=>document.querySelector('#draw-panel').dataset.motion==='open');
+  assert.equal(await page.locator('#draw-panel').getAttribute('data-popup-mode'),'grow');
+  assert.equal(await page.locator('#draw-panel').evaluate(el=>getComputedStyle(el).overflowY),'visible');
   assert.equal(await page.locator('#draw-panel .panel-scroll').count(),1);
   await page.locator('.draw-tool[data-tool=line]').click();assert.equal(await page.locator('.draw-tool[data-tool=line]').getAttribute('aria-checked'),'true');
   await page.locator('#draw-colors button').nth(3).click();assert.equal(await page.locator('#draw-colors button').nth(3).getAttribute('aria-checked'),'true');
