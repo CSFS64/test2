@@ -106,13 +106,15 @@ if (!basemapPanel) {
   });
 }
 
-L.control.scale({
-  position: 'bottomleft',
-  imperial: true,
-  metric: true,
-  maxWidth: 100,
-  updateWhenIdle: false
-}).addTo(map);
+// Desktop keeps its scale; phone layout does not mount the Leaflet scale at all.
+const mobileUI=matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)');
+const mapScale=L.control.scale({position:'bottomleft',imperial:true,metric:true,maxWidth:100,updateWhenIdle:true});
+let scaleMounted=false;
+function syncMapScale(){
+  if(mobileUI.matches&&scaleMounted){mapScale.remove();scaleMounted=false}
+  if(!mobileUI.matches&&!scaleMounted){mapScale.addTo(map);scaleMounted=true}
+}
+mobileUI.addEventListener('change',syncMapScale);syncMapScale();
 
 /* ===================== 日期工具（统一使用 UTC） ===================== */
 function formatDate(date) {
@@ -2433,7 +2435,22 @@ loadAvailableDates().catch(err => { console.error(err); showMessage('地图初�
 })();
 
 // Mobile controls: a deliberate pan/draw switch, so a swipe never accidentally creates a shape.
-const touchLayout=matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)');
+const touchLayout=mobileUI;
+const drawActions=document.querySelector('#draw-panel .draw-actions');
+const drawToolbar=document.querySelector('#draw-panel .draw-toolbar');
+const drawModeSwitch=document.querySelector('#draw-panel .mobile-draw-switch');
+function syncDrawLayout(){
+  if(!drawActions||!drawToolbar||!drawModeSwitch)return;
+  if(touchLayout.matches){
+    if(drawModeSwitch.nextElementSibling!==drawActions)drawModeSwitch.after(drawActions);
+  }else if(drawToolbar.nextElementSibling!==drawActions)drawToolbar.after(drawActions);
+  const compact=touchLayout.matches&&touchDrawEnabled;
+  drawPanel.classList.toggle('touch-draw-compact',compact);
+  drawToolbar.inert=compact;
+  drawToolbar.setAttribute('aria-hidden',String(compact));
+  // Let the native grow surface remeasure its new intrinsic height.
+  drawPanel.dispatchEvent(new Event('glass-measure'));
+}
 const mapHost=map.getContainer();
 const touchPanBtn=document.getElementById('touch-pan'),touchDrawBtn=document.getElementById('touch-draw');
 let touchDrawEnabled=false,touchPointer=null,gestureState=null;
@@ -2460,13 +2477,15 @@ function setTouchDraw(on){
   touchDrawEnabled=!!on&&drawActive&&touchLayout.matches;
   touchPanBtn?.setAttribute('aria-pressed',String(!touchDrawEnabled));
   touchDrawBtn?.setAttribute('aria-pressed',String(touchDrawEnabled));
+  syncDrawLayout();
   const hint=document.getElementById('touch-mode-hint');
   if(hint)hint.textContent=touchDrawEnabled?'单指在地图上绘制；移动地图时切回移动模式。':'拖动或双指缩放地图，切换后开始绘图。';
   syncTouchMapGestures();
 }
 touchPanBtn?.addEventListener('click',()=>setTouchDraw(false));
 touchDrawBtn?.addEventListener('click',()=>setTouchDraw(true));
-touchLayout.addEventListener('change',()=>{if(!touchLayout.matches)setTouchDraw(false);});
+touchLayout.addEventListener('change',()=>{if(!touchLayout.matches)setTouchDraw(false);else syncDrawLayout();});
+syncDrawLayout();
 function pointerLL(e){return map.mouseEventToLatLng(e);}
 function inkStart(id,point){
   if(touchPointer!==null)return false;
@@ -2627,3 +2646,17 @@ const panelMotion=(()=>{
   }
   return {dismiss,pending:()=>running||!!wanted};
 })();
+
+// Leaflet emits click only for a genuine map tap/click, not a map drag or pinch.
+// Drawing and measuring own their map gestures; close these with their own control/Escape.
+map.on('click',e=>{
+  if(!panelMotion.pending()||rulerActive||noteEditing||(drawActive&&(!touchLayout.matches||touchDrawEnabled)))return;
+  const target=e.originalEvent?.target;
+  if(target?.closest?.('.leaflet-control,.leaflet-popup,.leaflet-marker-icon,.leaflet-note,#note-format-bar'))return;
+  panelMotion.dismiss(false);
+});
+document.addEventListener('click',e=>{
+  if(!panelMotion.pending()||!(e.target instanceof Element))return;
+  if(e.target.closest('#map,#sidebar,.control-panel,.top-panel,[data-motion],#map-toast,#ui-tooltip,#note-format-bar,button,a,input,select,textarea'))return;
+  if(e.target===document.body||e.target===document.documentElement)panelMotion.dismiss(false);
+});
