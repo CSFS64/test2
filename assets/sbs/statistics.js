@@ -39,6 +39,8 @@ import {utcDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,ex
     const previous=openPicker;openPicker=key;
     for(const [name,[toggle,menu]] of Object.entries(pickers)){
       toggle.setAttribute('aria-expanded',String(name===key));menu.hidden=name!==key;
+      if(name===key){window.kalynaSbsGlassOpen?.(toggle,menu);}
+      else window.kalynaSbsGlassClose?.(menu);
     }
     if(restoreFocus&&previous)pickers[previous][0].focus({preventScroll:true});
     panel.dispatchEvent(new Event('glass-measure'));
@@ -62,8 +64,8 @@ import {utcDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,ex
   }
   function updateSelectors(records,today){
     const unit=units.find(u=>u[0]===chosen);
-    unitLabel.textContent=unit[1];unitIcon.className=unit[2]===null?'sbs-all-mark':'sbs-unit-icon';
-    unitIcon.textContent=unit[2]===null?'总计':'';
+    unitLabel.textContent=unit[1];unitIcon.className=unit[2]===null?'sbs-usf-mark':'sbs-unit-icon';
+    unitIcon.textContent='';
     unitIcon.style.backgroundPosition=unit[2]===null?'':(-(unit[2]%4)*32)+'px '+(-Math.floor(unit[2]/4)*32)+'px';
     // The decorative clock is the current Beijing time, never the source update timestamp.
     const latest=records[0]?.date;
@@ -75,7 +77,7 @@ import {utcDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,ex
     if(key!==menuKey){
       menuKey=key;dateOptions.replaceChildren();
       for(const [id,label] of opts){
-        const b=create('button','sbs-period-option',label);b.type='button';b.dataset.period=id;
+        const b=create('button','sbs-period-option',label);b.type='button';b.dataset.period=id;b.dataset.glassItem='';b.style.setProperty('--glass-i',String(dateOptions.children.length));
         b.addEventListener('click',()=>{period=id;setPicker(null,true);render();});
         dateOptions.append(b);
       }
@@ -84,8 +86,8 @@ import {utcDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,ex
   }
   const buttons=new Map();
   for(const [id,name,icon] of units){
-    const button=create('button','sbs-unit',undefined);button.type='button';button.dataset.unit=id;button.setAttribute('aria-label',name);button.setAttribute('aria-pressed',String(id==='all'));
-    const graphic=create('span',icon===null?'sbs-all-mark':'sbs-unit-icon',icon===null?'总计':undefined);
+    const button=create('button','sbs-unit',undefined);button.type='button';button.dataset.unit=id;button.dataset.glassItem='';button.style.setProperty('--glass-i',String(scope.children.length));button.setAttribute('aria-label',name);button.setAttribute('aria-pressed',String(id==='all'));
+    const graphic=create('span',icon===null?'sbs-usf-mark':'sbs-unit-icon');
     if(icon!==null)graphic.style.backgroundPosition=(-(icon%4)*32)+'px '+(-Math.floor(icon/4)*32)+'px';
     graphic.setAttribute('aria-hidden','true');
     button.append(graphic,create('span','sbs-unit-name',name));scope.append(button);buttons.set(id,button);
