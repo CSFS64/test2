@@ -15,7 +15,7 @@ test('SBS snapshots are dated, sourced and explicitly historical',()=>{
   assert.equal(png.readUInt32BE(16),128);assert.equal(png.readUInt32BE(20),96);
 });
 
-import {utcDate,shiftDay,rangeFor,selectRecords,aggregate,exportCsv} from '../assets/sbs/archive-utils.js';
+import {utcDate,beijingClock,availableMonths,shiftDay,rangeFor,selectRecords,aggregate,exportCsv} from '../assets/sbs/archive-utils.js';
 test('date range uses UTC calendar and includes both endpoints',()=>{
   assert.equal(utcDate(new Date('2026-12-08T22:01:00Z')),'2026-12-08');
   assert.equal(shiftDay('2026-03-01',-1),'2026-02-28');
@@ -38,4 +38,14 @@ test('validate public aggregate date, totals and revision deduplication',()=>{
  assert.throws(()=>normalizeReport(r,'prev_day',now),/period/);
  assert.throws(()=>normalizeReport(r,'daily',new Date('2026-12-09T12:00:00Z')),/date/);
  r.data.totalTargetsHit=4;assert.throws(()=>normalizeReport(r,'daily',now),/mismatch/);
+});
+
+test('Beijing clock crosses midnight independently of UTC report dates; month ranges are inclusive',()=>{
+  const now=new Date('2026-12-08T16:02:03Z');
+  assert.equal(beijingClock(now),'2026-12-09 00:02:03');
+  assert.equal(utcDate(now),'2026-12-08');
+  assert.deepEqual(rangeFor('month:2026-12','2026-12-08'),{from:'2026-12-01',to:'2026-12-08'});
+  assert.deepEqual(rangeFor('month:2026-11','2026-12-08'),{from:'2026-11-01',to:'2026-11-30'});
+  assert.deepEqual(rangeFor('month:2024-02','2026-12-08'),{from:'2024-02-01',to:'2024-02-29'});
+  assert.deepEqual(availableMonths([{date:'2026-10-02'},{date:'2026-10-03'},{date:'2027-01-01'}],'2026-12-08'),['2026-12','2026-11','2026-10']);
 });

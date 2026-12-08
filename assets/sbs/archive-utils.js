@@ -9,11 +9,26 @@ export function shiftDay(s,offset){
   const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10);
 }
 export function utcDate(now=new Date()){return now.toISOString().slice(0,10);}
+export function beijingClock(now=new Date()){return new Date(+now+8*3600000).toISOString().slice(0,19).replace('T',' ');}
+export function availableMonths(records,today){
+  const months=new Set(records.filter(r=>validDate(r.date)&&r.date<=today).map(r=>r.date.slice(0,7)));
+  months.add(today.slice(0,7));
+  const previous=new Date(today.slice(0,7)+'-01T00:00:00Z');previous.setUTCMonth(previous.getUTCMonth()-1);
+  months.add(previous.toISOString().slice(0,7));
+  return [...months].sort().reverse();
+}
 export function rangeFor(period,today,customFrom,customTo,latest){
   if(period==='latest')return {from:latest||today,to:latest||today};
   if(period==='yesterday'){const d=shiftDay(today,-1);return {from:d,to:d}}
   if(period==='last30')return {from:shiftDay(today,-29),to:today};
   if(period==='custom')return {from:customFrom,to:customTo};
+  if(/^month:\d{4}-\d{2}$/.test(period)){
+    const from=period.slice(6)+'-01';
+    if(!validDate(from)||from>today)return {from:'',to:''};
+    const next=new Date(from+'T00:00:00Z');next.setUTCMonth(next.getUTCMonth()+1);next.setUTCDate(0);
+    const end=next.toISOString().slice(0,10);
+    return {from,to:end>today?today:end};
+  }
   return {from:today,to:today};
 }
 export function selectRecords(records,scope,from,to){
