@@ -4,6 +4,13 @@ import {utcDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-util
   const panel=document.getElementById('info-panel'),territory=document.getElementById('info-content'),sbs=document.getElementById('sbs-content'),report=document.getElementById('sbs-report'),scope=document.getElementById('sbs-scope');
   if(!panel||!territory||!sbs||!report||!scope)return;
   const origin='https://sbs-group.army/';
+  const lastUpdate=document.getElementById('sbs-last-update');
+  function updateDateLabel(records){
+    const latest=records.map(r=>r.sourceUpdatedAt).filter(s=>s&&Number.isFinite(Date.parse(s))).sort().at(-1);
+    if(!lastUpdate)return;
+    if(latest){const iso=new Date(latest).toISOString();lastUpdate.dateTime=iso;lastUpdate.textContent=iso.slice(0,16).replace('T',' ')+' UTC';}
+    else{lastUpdate.removeAttribute('datetime');lastUpdate.textContent='—';}
+  }
   const units=[
     ['all','全部单位',null,'en/subdivision/usf_grouping/?period=daily'],
     ['magyars-birds','414旅 · 马扎尔之鸟',7,'subdivision/magyars_birds/'],
@@ -19,16 +26,16 @@ import {utcDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-util
     ['cons-us-det-ssts','国家特种运输局无人系统支队',3,'en/subdivision/cusd_stss/'],
     ['1-cus','第1无人系统中心',0,'en/']
   ];
-  const labels={personnel:'人员',drone_launch:'无人机起飞点',antennas:'天线',sam:'防空导弹及弹炮合一系统',aircraft:'飞机及直升机',vessels:'舰船',power:'能源设施',radar:'雷达、电子侦察及通信系统',ew:'电子战系统',mobile_ew_radar:'车载及便携式雷达、电子战设备',fixed_wing:'固定翼无人机',shahed:'沙赫德及 Gerbera 无人机',tanks:'坦克',afv:'装甲战斗车辆及输送车',guns:'火炮及榴弹炮',spg:'自行火炮',mortars:'迫击炮',mlrs:'多管火箭炮',vehicles:'运输、工程及特种车辆、油罐车',motorcycles:'摩托车及军用越野车',depots:'弹药、燃料及装备仓库',strategic:'战略基础设施',tactical:'战术基础设施',shelters:'掩体及工事',network:'网络设备及摄像头',multirotor:'多旋翼无人机',ugv:'无人地面车辆',other:'其他'};
-  Object.assign(labels,{"class_1":"坦克","class_2":"装甲战斗车辆及输送车","class_3":"火炮及榴弹炮","class_4":"自行火炮","class_5":"多管火箭炮","class_6":"迫击炮","class_7":"运输、工程及特种车辆、油罐车","class_8":"雷达及瞄准系统（工事）","class_9":"雷达、电子侦察及通信系统","class_10":"电子战系统（工事）","class_11":"电子战系统（设备）","class_12":"电子战系统（车辆）","class_13":"天线","class_14":"网络设备","class_15":"人员","class_16":"战略基础设施","class_17":"战术基础设施","class_18":"摩托车","class_19":"军用越野车","class_20":"仓库","class_21":"掩体","class_22":"防护工事","class_23":"无人机起飞点","class_24":"多旋翼无人机","class_25":"固定翼无人机","class_26":"无人地面车辆","class_27":"摄像头","class_28":"其他","class_29":"直升机","class_30":"沙赫德无人机","class_31":"Gerbera 无人机","class_32":"防空导弹及弹炮合一系统","class_33":"高射炮","class_34":"防空系统","class_35":"无人航空系统维护设备","class_36":"便携式多管火箭炮","class_37":"无人机控制点","class_38":"前线弹药仓库","class_39":"前线燃料仓库","class_40":"前线物资仓库","class_41":"飞机","class_42":"舰船","class_43":"能源节点"});
+  const labels={personnel:'人员',drone_launch:'无人机起飞点',antennas:'天线',sam:'防空导弹及弹炮合一系统',aircraft:'飞机及直升机',vessels:'舰船',power:'能源设施',radar:'雷达、电子侦察及通信系统',ew:'电子战系统',mobile_ew_radar:'车载及便携式雷达、电子战设备',fixed_wing:'固定翼无人机',shahed:'Geran及 Gerbera 无人机',tanks:'坦克',afv:'装甲战斗车辆及输送车',guns:'火炮及榴弹炮',spg:'自行火炮',mortars:'迫击炮',mlrs:'多管火箭炮',vehicles:'运输、工程及特种车辆、油罐车',motorcycles:'摩托车及军用越野车',depots:'弹药、燃料及装备仓库',strategic:'战略基础设施',tactical:'战术基础设施',shelters:'掩体及工事',network:'网络设备及摄像头',multirotor:'多旋翼无人机',ugv:'无人地面车辆',other:'其他'};
+  Object.assign(labels,{"class_1":"坦克","class_2":"装甲战斗车辆及输送车","class_3":"火炮及榴弹炮","class_4":"自行火炮","class_5":"多管火箭炮","class_6":"迫击炮","class_7":"运输、工程及特种车辆、油罐车","class_8":"雷达及瞄准系统（工事）","class_9":"雷达、电子侦察及通信系统","class_10":"电子战系统（工事）","class_11":"电子战系统（设备）","class_12":"电子战系统（车辆）","class_13":"天线","class_14":"网络设备","class_15":"人员","class_16":"战略基础设施","class_17":"战术基础设施","class_18":"摩托车","class_19":"军用越野车","class_20":"仓库","class_21":"掩体","class_22":"防护工事","class_23":"无人机起飞点","class_24":"多旋翼无人机","class_25":"固定翼无人机","class_26":"无人地面车辆","class_27":"摄像头","class_28":"其他","class_29":"直升机","class_30":"Geran无人机","class_31":"Gerbera 无人机","class_32":"防空导弹及弹炮合一系统","class_33":"高射炮","class_34":"防空系统","class_35":"无人航空系统维护设备","class_36":"便携式多管火箭炮","class_37":"无人机控制点","class_38":"前线弹药仓库","class_39":"前线燃料仓库","class_40":"前线物资仓库","class_41":"飞机","class_42":"舰船","class_43":"能源节点"});
   const create=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
   const fmt=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('zh-CN'):'—';
   const link=(label,url)=>{const a=create('a','sbs-report-link',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
-  let chosen='all',archive=null,request=null,active=false,loadedAt=0,period='latest',customFrom=utcDate(),customTo=utcDate();
+  let chosen='all',archive=null,request=null,active=false,loadedAt=0,cacheMode='local',period='latest',customFrom=utcDate(),customTo=utcDate();
   const buttons=new Map();
   for(const [id,name,icon] of units){
     const button=create('button','sbs-unit',undefined);button.type='button';button.dataset.unit=id;button.setAttribute('aria-label',name);button.setAttribute('aria-pressed',String(id==='all'));
-    const graphic=create('span',icon===null?'sbs-all-mark':'sbs-unit-icon',icon===null?'SBS':undefined);
+    const graphic=create('span',icon===null?'sbs-all-mark':'sbs-unit-icon',icon===null?'总计':undefined);
     if(icon!==null)graphic.style.backgroundPosition=(-(icon%4)*32)+'px '+(-Math.floor(icon/4)*32)+'px';
     graphic.setAttribute('aria-hidden','true');
     button.append(graphic,create('span','sbs-unit-name',name));scope.append(button);buttons.set(id,button);
@@ -40,6 +47,7 @@ import {utcDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-util
   }
   function render(){
     report.replaceChildren();
+    updateDateLabel([]);
     const unit=units.find(u=>u[0]===chosen);
     const records=(archive?.records||[]).filter(r=>r.scope===chosen).sort((a,b)=>b.date.localeCompare(a.date));
     const today=utcDate();
@@ -66,18 +74,11 @@ import {utcDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-util
       empty.append(create('strong','',unit[1]),create('p','',request&&!archive?'正在读取本地档案…':'尚无已核验的本地历史档案。该时间段没有记录，不代表数值为零。'),link(chosen==='1-cus'?'查看官网单位目录':'查看官方报告',origin+unit[3]));
       report.append(empty);return;
     }
-    const found=selection.records,partial=found.length<selection.days||found.some(r=>r.status!=='final');
+    const found=selection.records;
+    updateDateLabel(found);
     const result=aggregate(found);
-    const meta=create('div','sbs-meta');
-    meta.append(create('span','','统计日期：'+(from===to?from:from+' 至 '+to)),create('span','','日期口径：UTC'),create('span','','档案覆盖：'+found.length+' / '+selection.days+' 天'));
-    const updates=found.map(r=>r.sourceUpdatedAt).filter(Boolean).sort();
-    meta.append(create('span','','来源最后更新：'+(updates.at(-1)||'未提供')));
-    const imports=found.map(r=>r.importedAt||r.importedDate).filter(Boolean).sort();
-    meta.append(create('span','','档案导入：'+(imports.at(-1)||'未提供')));
-    if(partial)meta.append(create('span','sbs-status',found.length<selection.days?'仅汇总现有记录；含缺失日期':'来源快照，官方可能继续修订，非最终结算数据'));
-    if(archive.sync)meta.append(create('span','','最后成功同步：'+(archive.sync.lastSuccessfulSyncAt||'未成功')),create('span','','同步状态：'+({ok:'正常',partial:'部分更新失败',error:'读取失败，保留旧数据'}[archive.sync.status]||'未知')));
-    else meta.append(create('span','','同步状态：本地档案（自动同步未验证）'));
-    report.append(meta);
+    // Only show a short coverage notice when a selected range is genuinely incomplete.
+    if(found.length<selection.days)report.append(create('p','sbs-range-gap','所选时段仅 '+found.length+' / '+selection.days+' 天有数据'));
     const top=create('div','sbs-metrics sbs-two');top.append(cell('命中目标',result.summary.hit),cell('其中摧毁',result.summary.destroyed));
     const bottom=create('div','sbs-metrics sbs-three');bottom.append(cell('人员伤亡',result.summary.personnel),cell('其中死亡',result.summary.killed),cell('其中受伤',result.summary.wounded));report.append(top,bottom);
     if(result.summary.strike!==null||result.summary.recon!==null){const flights=create('div','sbs-metrics sbs-two');flights.append(cell('打击出动架次',result.summary.strike),cell('侦察出动架次',result.summary.recon));report.append(flights);}
@@ -97,10 +98,39 @@ import {utcDate,rangeFor,selectRecords,aggregate,exportCsv} from './archive-util
   }
   async function load(){
     if(request||archive&&Date.now()-loadedAt<60000)return;
-    request=(async()=>{for(const url of ['https://raw.githubusercontent.com/CSFS64/test2/sbs-cache/archive.json','assets/sbs/archive.json']){try{const r=await fetch(url,{cache:'no-cache',signal:AbortSignal.timeout(5000)});if(!r.ok)continue;const a=await r.json();if(a.schema===1&&Array.isArray(a.records)&&a.source==='https://sbs-group.army/en/subdivision/usf_grouping/?period=daily')return a}catch{}}throw Error('archive')})();
-    render();
-    try{const data=await request;if(data.schema!==1||!Array.isArray(data.records)||data.source!=='https://sbs-group.army/en/subdivision/usf_grouping/?period=daily')throw Error('schema');archive=data;loadedAt=Date.now();}catch{/* Keep last readable archive */}finally{request=null;if(active)render();}
+    const old=archive,oldMode=cacheMode;
+    request=(async()=>{
+      const remote='https://raw.githubusercontent.com/CSFS64/test2/sbs-cache/archive.json';
+      for(const [url,mode] of [[remote,'remote'],['assets/sbs/archive.json','local']]){
+        if(mode==='local'&&old&&oldMode!=='local')break;
+        try{
+          const r=await fetch(url,{cache:'no-cache',signal:AbortSignal.timeout(5000)});
+          if(!r.ok)continue;
+          const data=await r.json();
+          if(data.schema===1&&Array.isArray(data.records)&&data.source==='https://sbs-group.army/en/subdivision/usf_grouping/?period=daily')return {data,mode};
+        }catch{}
+      }
+      throw Error('archive unavailable');
+    })();
+    if(!archive&&active)render();
+    try{
+      const {data,mode}=await request;
+      archive=data;cacheMode=mode;
+    }catch{
+      if(archive)cacheMode='offline';
+    }finally{
+      request=null;loadedAt=Date.now();
+      // No reflow for an unchanged archive, and do not steal focus from date input.
+      if(active&&(JSON.stringify(old)!==JSON.stringify(archive)||oldMode!==cacheMode||!archive)){
+        if(!report.contains(document.activeElement)||!document.activeElement.matches('input,select'))render();
+        else report.addEventListener('focusout',()=>{if(active)render()},{once:true});
+      }
+    }
   }
+  // Recheck the cached JSON while the statistics panel is visible, not the source API.
+  const visible=()=>active&&panel.dataset.motion==='open'&&document.visibilityState==='visible';
+  setInterval(()=>{if(visible())void load()},60000);
+  document.addEventListener('visibilitychange',()=>{if(visible())void load()});
   const tabs=[...panel.querySelectorAll('[data-stats-view]')];
   for(const tab of tabs)tab.addEventListener('click',()=>{
     active=tab.dataset.statsView==='sbs';tabs.forEach(t=>{const on=t===tab;t.classList.toggle('selected',on);t.setAttribute('aria-checked',String(on));t.tabIndex=on?0:-1;});
