@@ -154,7 +154,7 @@ try{
   await page.locator('#btn-info').click();
   await page.locator('.info-row').first().waitFor({state:'visible',timeout:30000});
   await page.locator('[data-stats-view=sbs]').click();
-  await page.locator('.sbs-period').waitFor({state:'visible'});
+  await page.locator('.sbs-table tbody tr').first().waitFor({state:'visible',timeout:15000});
   assert.equal(await page.locator('#sbs-scope .sbs-unit').count(),13);
   assert.equal(await page.locator('.sbs-table tbody tr').count(),28);
   assert.equal(await page.locator('[data-stats-view=sbs]').innerText(),'无人系统部队');
