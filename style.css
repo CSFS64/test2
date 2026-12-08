@@ -604,3 +604,10 @@ button[aria-busy=true]{opacity:.55;cursor:progress}
  .map-toast{bottom:calc(var(--safe-bottom) + 12px)}
 }
 @media(pointer:coarse){#ui-tooltip{display:none!important}}
+
+/* Leave a usable map canvas above the touch drawing sheet. The sheet itself scrolls. */
+@media (orientation:portrait) and (max-width:700px), (orientation:portrait) and (pointer:coarse) and (max-width:1024px){
+ #draw-panel{max-height:min(46dvh,calc(var(--ui-vh) - var(--mobile-top) - var(--mobile-bottom) - 20px));}
+ #ruler-panel{max-height:min(38dvh,calc(var(--ui-vh) - var(--mobile-top) - var(--mobile-bottom) - 20px));}
+ #draw-panel .panel-scroll{scroll-padding:8px;}
+}

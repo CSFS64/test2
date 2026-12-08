@@ -100,12 +100,20 @@ try{
   assert.equal(await mobile.locator('#map').evaluate(el=>el.classList.contains('touch-ink')),true);
   const cdp=await mobile.context().newCDPSession(mobile);
   const touch=async(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]});
-  const target=await mobile.evaluate(()=>document.elementFromPoint(100,150)?.closest('#map')!==null);
-  assert.ok(target,'touch test starts on map, not a panel');
+  // Pick a genuinely unobstructed strip of map after the sheet has settled.
+  await mobile.waitForFunction(()=>{const r=document.querySelector('#draw-panel').getBoundingClientRect();return r.top>120;});
+  const points=await mobile.evaluate(()=>{
+    const hit=(x,y)=>{const e=document.elementFromPoint(x,y);return !!e?.closest('#map')&&!e.closest('.leaflet-control,.leaflet-popup,.leaflet-note');};
+    const w=innerWidth,h=innerHeight;
+    for(let y=90;y<h-80;y+=12)for(let x=20;x<w-65;x+=12)if(hit(x,y)&&hit(x+45,y+20))return [x,y,x+45,y+20];
+    return null;
+  });
+  assert.ok(points,'drawing sheet must leave usable map space');
+  const [x,y,x2,y2]=points;
   const count=await mobile.evaluate(()=>shapes.length);
-  await touch('touchStart',100,150);
+  await touch('touchStart',x,y);
   await mobile.waitForFunction(()=>drawing&&!!tempLayer,{}, {timeout:5000});
-  await touch('touchMove',145,190);await touch('touchEnd',145,190);
+  await touch('touchMove',x2,y2);await touch('touchEnd',x2,y2);
   await mobile.waitForFunction(n=>shapes.length>n,count,{timeout:5000});
   await mobile.locator('#touch-pan').tap();assert.equal(await mobile.locator('#map').evaluate(el=>el.classList.contains('touch-ink')),false);
   await mobile.locator('#close-draw-panel').tap();
