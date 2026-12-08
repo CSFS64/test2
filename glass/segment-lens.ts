@@ -55,20 +55,24 @@ export function installSegmentLens(group: HTMLElement) {
   }
   group.addEventListener('pointerdown',e=>{
     if(e.button!==0||finger!==null||!(e.target instanceof Element)||!e.target.closest('[role=radio],[role=tab]'))return;
-    finger=e.pointerId;sx=e.clientX;sy=e.clientY;down=true;dragged=false;dragGoal=null;wake();
+    blockUntil=0;finger=e.pointerId;sx=e.clientX;sy=e.clientY;down=true;dragged=false;dragGoal=null;wake();
+    // A touch has implicit capture on its original button; retain it until a drag
+    // starts, then transfer capture to the group. Native taps keep normal click semantics.
   });
   function move(e:PointerEvent){
     if(e.pointerId!==finger)return;
     if(!dragged){
       const dx=Math.abs(e.clientX-sx),dy=Math.abs(e.clientY-sy);
-      if(dx<5||dy>dx+4)return;
+      if(Math.hypot(dx,dy)<5)return;
+      if(e.pointerType==='mouse'&&dy>dx+4&&options().every(el=>el.offsetTop===options()[0].offsetTop))return;
       dragged=true;try{group.setPointerCapture(e.pointerId)}catch{}
     }
     if(e.cancelable)e.preventDefault();
     const near=nearest(e);if(!near)return;
-    const r=group.getBoundingClientRect(),x=e.clientX-r.left-group.clientLeft;
+    const r=group.getBoundingClientRect(),x=e.clientX-r.left-group.clientLeft,y=e.clientY-r.top-group.clientTop;
     const all=options().map(box),min=Math.min(...all.map(b=>b.x)),max=Math.max(...all.map(b=>b.x+b.w));
-    dragGoal={...near.b,x:Math.max(min,Math.min(max-near.b.w,x-near.b.w/2))};wake();
+    const minY=Math.min(...all.map(b=>b.y)),maxY=Math.max(...all.map(b=>b.y+b.h));
+    dragGoal={...near.b,x:Math.max(min,Math.min(max-near.b.w,x-near.b.w/2)),y:Math.max(minY,Math.min(maxY-near.b.h,y-near.b.h/2))};wake();
   }
   function finish(e:PointerEvent){
     if(e.pointerId!==finger)return;
@@ -80,7 +84,7 @@ export function installSegmentLens(group: HTMLElement) {
   window.addEventListener('pointermove',move,{passive:false});
   window.addEventListener('pointerup',finish);
   window.addEventListener('pointercancel',finish);
-  group.addEventListener('lostpointercapture',finish);
+  group.addEventListener('lostpointercapture',e=>{if(e.target===group)finish(e);});
   window.addEventListener('blur',()=>{finger=null;down=false;dragged=false;dragGoal=null;sync();wake()});
   group.addEventListener('click',e=>{if(e.detail>0&&performance.now()<blockUntil){e.preventDefault();e.stopImmediatePropagation();blockUntil=0}},true);
   sync();

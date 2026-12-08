@@ -11,14 +11,14 @@
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
 
-  <link rel="stylesheet" href="style.css?v=9.3" />
+  <link rel="stylesheet" href="style.css?v=9.4" />
   
   <script>
     (function () {
       try {
         const usp = new URLSearchParams(location.search);
         const isEmbed = usp.has('embed') || usp.get('autoShow') === '1';
-        if (isEmbed || /(?:^|\/)preview(?:\/|$)/.test(location.pathname)) return;
+        if (isEmbed || matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)').matches || /(?:^|\/)preview(?:\/|$)/.test(location.pathname)) return;
   
         const s = document.createElement('script');
         s.src = 'https://kalyna.homes/assets/hub-banner.js';
@@ -179,7 +179,7 @@
       <div class="tool-row draw-tool-row" role="radiogroup" aria-label="绘图工具" data-liquid-segment data-glass-host>
         <button class="draw-tool" data-tool="pen"   title="画笔" aria-label="画笔"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20H4v-4Z"/></svg></button>
         <button class="draw-tool" data-tool="note" title="批注" aria-label="批注"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13l-4 4H4V4Zm4 5h8m-8 4h6"/></svg></button>
-        <button class="draw-tool" data-tool="erase" title="橡皮（左键点击删除）" aria-label="橡皮（左键点击删除）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 14 9-10 7 7-9 10H7l-3-4v-3Zm6-6 7 7"/></svg></button>
+        <button class="draw-tool" data-tool="erase" title="橡皮（点击删除）" aria-label="橡皮（点击删除）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 14 9-10 7 7-9 10H7l-3-4v-3Zm6-6 7 7"/></svg></button>
         <button class="draw-tool" data-tool="line"  title="直线" aria-label="直线"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4"/></svg></button>
         <button class="draw-tool" data-tool="arrow" title="箭头" aria-label="箭头"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M9 5h10v10"/></svg></button>
         <button class="draw-tool" data-tool="rect"  title="矩形" aria-label="矩形"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button>
@@ -217,7 +217,7 @@
   <script src="assets/mgrs.js?v=1"></script>
   <script src="https://unpkg.com/leaflet-image/leaflet-image.js"></script>
 
-  <script src="main.js?v=9.3"></script>
-  <script type="module" src="assets/glass-loader.js?v=9.3"></script>
+  <script src="main.js?v=9.4"></script>
+  <script type="module" src="assets/glass-loader.js?v=9.4"></script>
 </body>
 </html>

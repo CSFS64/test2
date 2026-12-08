@@ -106,13 +106,15 @@ if (!basemapPanel) {
   });
 }
 
-L.control.scale({
-  position: 'bottomleft',
-  imperial: true,
-  metric: true,
-  maxWidth: 100,
-  updateWhenIdle: false
-}).addTo(map);
+// Desktop keeps its scale; phone layout does not mount the Leaflet scale at all.
+const mobileUI=matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)');
+const mapScale=L.control.scale({position:'bottomleft',imperial:true,metric:true,maxWidth:100,updateWhenIdle:true});
+let scaleMounted=false;
+function syncMapScale(){
+  if(mobileUI.matches&&scaleMounted){mapScale.remove();scaleMounted=false}
+  if(!mobileUI.matches&&!scaleMounted){mapScale.addTo(map);scaleMounted=true}
+}
+mobileUI.addEventListener('change',syncMapScale);syncMapScale();
 
 /* ===================== 日期工具（统一使用 UTC） ===================== */
 function formatDate(date) {
@@ -2433,7 +2435,22 @@ loadAvailableDates().catch(err => { console.error(err); showMessage('地图初�
 })();
 
 // Mobile controls: a deliberate pan/draw switch, so a swipe never accidentally creates a shape.
-const touchLayout=matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)');
+const touchLayout=mobileUI;
+const drawActions=document.querySelector('#draw-panel .draw-actions');
+const drawToolbar=document.querySelector('#draw-panel .draw-toolbar');
+const drawModeSwitch=document.querySelector('#draw-panel .mobile-draw-switch');
+function syncDrawLayout(){
+  if(!drawActions||!drawToolbar||!drawModeSwitch)return;
+  if(touchLayout.matches){
+    if(drawModeSwitch.nextElementSibling!==drawActions)drawModeSwitch.after(drawActions);
+  }else if(drawToolbar.nextElementSibling!==drawActions)drawToolbar.after(drawActions);
+  const compact=touchLayout.matches&&touchDrawEnabled;
+  drawPanel.classList.toggle('touch-draw-compact',compact);
+  drawToolbar.inert=compact;
+  drawToolbar.setAttribute('aria-hidden',String(compact));
+  // Let the native grow surface remeasure its new intrinsic height.
+  drawPanel.dispatchEvent(new Event('glass-measure'));
+}
 const mapHost=map.getContainer();
 const touchPanBtn=document.getElementById('touch-pan'),touchDrawBtn=document.getElementById('touch-draw');
 let touchDrawEnabled=false,touchPointer=null,gestureState=null;
@@ -2460,13 +2477,15 @@ function setTouchDraw(on){
   touchDrawEnabled=!!on&&drawActive&&touchLayout.matches;
   touchPanBtn?.setAttribute('aria-pressed',String(!touchDrawEnabled));
   touchDrawBtn?.setAttribute('aria-pressed',String(touchDrawEnabled));
+  syncDrawLayout();
   const hint=document.getElementById('touch-mode-hint');
   if(hint)hint.textContent=touchDrawEnabled?'单指在地图上绘制；移动地图时切回移动模式。':'拖动或双指缩放地图，切换后开始绘图。';
   syncTouchMapGestures();
 }
 touchPanBtn?.addEventListener('click',()=>setTouchDraw(false));
 touchDrawBtn?.addEventListener('click',()=>setTouchDraw(true));
-touchLayout.addEventListener('change',()=>{if(!touchLayout.matches)setTouchDraw(false);});
+touchLayout.addEventListener('change',()=>{if(!touchLayout.matches)setTouchDraw(false);else syncDrawLayout();});
+syncDrawLayout();
 function pointerLL(e){return map.mouseEventToLatLng(e);}
 function inkStart(id,point){
   if(touchPointer!==null)return false;
@@ -2517,21 +2536,46 @@ for(const event of ['pointercancel','lostpointercapture'])mapHost.addEventListen
 },true);
 window.addEventListener('blur',()=>{cancelTouchStroke();syncTouchMapGestures();});
 const vv=window.visualViewport;
-let viewportFrame=0;
+let viewportFrame=0,keyboardMotion=null,lastKeyboard=0;
+const keyboardChrome=[document.getElementById('sidebar'),document.querySelector('.control-panel'),document.querySelector('.logo-bar')].filter(Boolean);
+const keyboardReduced=matchMedia('(prefers-reduced-motion: reduce)');
 function updateMobileViewport(){
   if(viewportFrame)return;
   viewportFrame=requestAnimationFrame(()=>{
     viewportFrame=0;
     const h=vv?vv.height:window.innerHeight;
     const keyboard=Math.max(0,window.innerHeight-h-(vv?.offsetTop||0));
+    const wasOpen=document.body.classList.contains('keyboard-open');
+    const nextOpen=touchLayout.matches&&keyboard>100&&(document.activeElement===geoInput||wasOpen)&&geoPanel.dataset.motion==='open';
+    const changed=wasOpen!==nextOpen;
+    const moving=changed||(nextOpen&&Math.abs(keyboard-lastKeyboard)>2);
+    const animate=moving&&geoPanel.dataset.motion==='open'&&!keyboardReduced.matches&&typeof geoPanel.animate==='function';
+    const from=animate?geoPanel.getBoundingClientRect():null;
+    if(moving&&keyboardMotion){keyboardMotion.cancel();keyboardMotion=null;}
     document.documentElement.style.setProperty('--ui-vh',h+'px');
     document.documentElement.style.setProperty('--ui-keyboard',keyboard+'px');
-    document.body.classList.toggle('keyboard-open',touchLayout.matches&&keyboard>100);
+    document.body.classList.toggle('keyboard-open',nextOpen);
+    lastKeyboard=keyboard;
+    if(changed)for(const el of keyboardChrome)el.inert=nextOpen;
+    if(from){
+      const to=geoPanel.getBoundingClientRect();
+      if(Math.abs(from.x-to.x)+Math.abs(from.y-to.y)+Math.abs(from.width-to.width)>1){
+        // Animate actual position and width, not a scaled screenshot of the input.
+        // Retarget from the current visible rectangle when the keyboard reports intermediate sizes.
+        const key=r=>({left:r.left+'px',top:r.top+'px',width:r.width+'px',bottom:'auto',transform:'none'});
+        const motion=geoPanel.animate([key(from),key(to)],{duration:changed?240:160,easing:'cubic-bezier(.22,.75,.22,1)',fill:'both'});
+        keyboardMotion=motion;geoPanel.dataset.keyboardMotion='moving';
+        motion.finished.then(()=>{if(keyboardMotion===motion){keyboardMotion=null;motion.cancel();delete geoPanel.dataset.keyboardMotion;geoPanel.dispatchEvent(new Event('glass-measure'));}},()=>{});
+      }else delete geoPanel.dataset.keyboardMotion;
+    }else if(moving)delete geoPanel.dataset.keyboardMotion;
   });
 }
 vv?.addEventListener('resize',updateMobileViewport,{passive:true});
 vv?.addEventListener('scroll',updateMobileViewport,{passive:true});
 window.addEventListener('resize',updateMobileViewport,{passive:true});
+geoInput?.addEventListener('focus',updateMobileViewport);
+geoInput?.addEventListener('blur',updateMobileViewport);
+window.addEventListener('kalyna-panel-phase',e=>{if(e.detail.id==='geo-panel'&&e.detail.phase!=='open'){if(keyboardMotion){keyboardMotion.cancel();keyboardMotion=null;delete geoPanel.dataset.keyboardMotion;}updateMobileViewport();}});
 updateMobileViewport();
 
 // All seven panels share a serial, last-intent-wins motion controller.
@@ -2627,3 +2671,17 @@ const panelMotion=(()=>{
   }
   return {dismiss,pending:()=>running||!!wanted};
 })();
+
+// Leaflet emits click only for a genuine map tap/click, not a map drag or pinch.
+// Drawing and measuring own their map gestures; close these with their own control/Escape.
+map.on('click',e=>{
+  if(!panelMotion.pending()||rulerActive||noteEditing||(drawActive&&(!touchLayout.matches||touchDrawEnabled)))return;
+  const target=e.originalEvent?.target;
+  if(target?.closest?.('.leaflet-control,.leaflet-popup,.leaflet-marker-icon,.leaflet-note,#note-format-bar'))return;
+  panelMotion.dismiss(false);
+});
+document.addEventListener('click',e=>{
+  if(!panelMotion.pending()||!(e.target instanceof Element))return;
+  if(e.target.closest('#map,#sidebar,.control-panel,.top-panel,[data-motion],#map-toast,#ui-tooltip,#note-format-bar,button,a,input,select,textarea'))return;
+  if(e.target===document.body||e.target===document.documentElement)panelMotion.dismiss(false);
+});

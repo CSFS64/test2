@@ -9,6 +9,7 @@ import { stepSpring } from './vendor/controls/glass/physics';
 // A single continuous lens per dock/capsule. Native CSS handles live backdrop and readable
 // content panels; never put a second lens on individual controls inside the dock.
 const mapPage=document.body.classList.contains('map-page');
+const touchLayout=matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)');
 const panelSelector='#calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel';
 const selectors=mapPage?'#sidebar,.logo-bar,.control-panel,#map-toast':'.top,.leftInner';
 if(mapPage)installPopupBridge();
@@ -24,7 +25,7 @@ const optics={tintColor:'#f6faf4',bendMode:'radial' as const,refraction:.52,bend
   cursorLight:false,shadow:0,borderAlpha:0,outlineAlpha:0};
 function refresh(){
   frame=0;
-  const targets=Array.from(document.querySelectorAll<HTMLElement>(selectors)).filter(e=>e.getClientRects().length>0 && getComputedStyle(e).visibility!=='hidden');
+  const targets=Array.from(document.querySelectorAll<HTMLElement>(selectors)).filter(e=>e.getClientRects().length>0 && getComputedStyle(e).visibility!=='hidden' && !(mapPage&&touchLayout.matches));
   if(targets.length===previous.length&&targets.every((e,i)=>e===previous[i]))return;
   for(const e of previous)if(!targets.includes(e))e.removeAttribute('data-glass-host');
   previous=targets;
@@ -41,7 +42,7 @@ for(const el of document.querySelectorAll(selectors)){
   observer.observe(el,{attributes:true,attributeFilter:['class','hidden']});
   el.addEventListener('transitionend',e=>{if(e.target===el&&(e as TransitionEvent).propertyName==='display')schedule();});
 }
-window.addEventListener('resize',schedule,{passive:true});schedule();
+window.addEventListener('resize',schedule,{passive:true});touchLayout.addEventListener('change',schedule);schedule();
 const map=(window as any).map;
 if(map)map.on('moveend zoomend layeradd',()=>previous.filter(e=>!e.matches(panelSelector+',#map-toast')).forEach(e=>e.dispatchEvent(new Event('glass-measure'))));
 
@@ -57,7 +58,7 @@ if(input&&host){
   function tick(t:number){
     id=0;const dt=last?Math.min(.05,(t-last)/1000):1/60;last=t;
     const a=motion.matches?(pos.x=f(),false):stepSpring(pos,f(),30,1,dt);
-    const b=motion.matches?(press.x=1,false):stepSpring(press,down?1.36:1,16,.6,dt);
+    const b=motion.matches?(press.x=1,false):stepSpring(press,down?(touchLayout.matches?1.16:1.36):1,16,.6,dt);
     host!.style.setProperty('--fraction',String(Math.max(0,Math.min(1,pos.x))));
     host!.style.setProperty('--lens-scale',String(press.x));
     if(a||b)id=requestAnimationFrame(tick);else last=0;
