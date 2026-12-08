@@ -49,6 +49,9 @@ try{
   await page.locator('.cal-month-option').last().click();assert.equal(await page.locator('.cal-day').count(),42);
   const day=page.locator('.cal-day.available').first();const date=await day.getAttribute('data-date');
   await day.click();await page.waitForFunction(d=>document.querySelector('#current-date').textContent===d,date);
+  assert.equal(await page.locator('#calendar-popup').isVisible(),true);
+  await page.locator('#close-calendar').click();
+  await page.locator('#calendar-popup').waitFor({state:'hidden'});
   await page.locator('#btn-updates').click();
   const updates=page.locator('.update-item');assert.ok(await updates.count()>0);
   await updates.first().click();assert.equal(await page.locator('.update-lens').count(),1);
@@ -58,6 +61,16 @@ try{
   await page.locator('.bm-item[data-key=standard]').click();
   assert.equal(await page.locator('.bm-item[data-key=standard]').getAttribute('aria-checked'),'true');
   await page.locator('.bm-item[data-key=satellite]').click();
+  await page.locator('.bm-grid[data-lens-ready]').waitFor();
+  assert.equal(await page.locator('.bm-grid .segment-lens').count(),1);
+  assert.equal(await page.locator('.bm-grid canvas').count(),0);
+  const from=await page.locator('.bm-item[data-key=satellite]').boundingBox(),to=await page.locator('.bm-item[data-key=topo]').boundingBox();
+  await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
+  await page.mouse.down();
+  await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:8});
+  assert.equal(await page.locator('.bm-thumb-topo').evaluate(el=>getComputedStyle(el).opacity),'1');
+  await page.mouse.up();
+  assert.equal(await page.locator('.bm-item[data-key=topo]').getAttribute('aria-checked'),'true');
   await page.locator('#btn-geo').click();
   await page.locator('#geo-input').fill('invalid');await page.locator('#geo-go').click();
   assert.equal(await page.locator('#geo-input').getAttribute('aria-invalid'),'true');
@@ -92,6 +105,9 @@ try{
   const checkBounds=async(sel)=>{const r=await mobile.locator(sel).boundingBox(),v=mobile.viewportSize();assert.ok(r&&r.x>=-1&&r.y>=-1&&r.x+r.width<=v.width+1&&r.y+r.height<=v.height+1,sel+' out of viewport '+JSON.stringify(r));};
   for(const sel of ['.logo-bar','.control-panel','#sidebar'])await checkBounds(sel);
   assert.equal(await mobile.locator('#sidebar .dock-label:visible').count(),7);
+  const rail=await mobile.locator('#sidebar').boundingBox(),timeline=await mobile.locator('.control-panel').boundingBox();
+  assert.ok(rail.height>rail.width&&rail.x<20);
+  assert.ok(timeline.y>mobile.viewportSize().height/2);
   await mobile.locator('#open-calendar').tap();await checkBounds('#calendar-popup');
   await mobile.locator('#close-calendar').tap();
   await mobile.locator('#btn-draw').tap();await checkBounds('#draw-panel');
@@ -101,7 +117,7 @@ try{
   const cdp=await mobile.context().newCDPSession(mobile);
   const touch=async(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]});
   // Pick a genuinely unobstructed strip of map after the sheet has settled.
-  await mobile.waitForFunction(()=>{const r=document.querySelector('#draw-panel').getBoundingClientRect();return r.top>120;});
+  await mobile.waitForFunction(()=>{const r=document.querySelector('#draw-panel').getBoundingClientRect();return r.height>40&&r.bottom<innerHeight-50;});
   const points=await mobile.evaluate(()=>{
     const hit=(x,y)=>{const e=document.elementFromPoint(x,y);return !!e?.closest('#map')&&!e.closest('.leaflet-control,.leaflet-popup,.leaflet-note');};
     const w=innerWidth,h=innerHeight;
