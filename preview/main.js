@@ -2587,6 +2587,7 @@ const panelMotion=(()=>{
     ['open-calendar','calendar-popup',()=>openCalendarView(),()=>{}]
   ].map(([buttonId,panelId,onOpen,onClose])=>({button:document.getElementById(buttonId),panel:document.getElementById(panelId),onOpen,onClose})).filter(s=>s.button&&s.panel);
   let current=null,wanted=null,running=false;
+  // One glass frame survives a switch; only the selected live DOM content changes.
   const workspace=document.getElementById('workspace-shell'),context=document.getElementById('workspace-context');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const setState=(s,phase)=>{
@@ -2596,6 +2597,7 @@ const panelMotion=(()=>{
       context.textContent=s.button.getAttribute('aria-label')||'地图工具';
     }
     if(phase==='closed'&&!wanted){delete workspace.dataset.panel;context.textContent='地图浏览';}
+    workspace.dispatchEvent(new Event('glass-measure'));
     s.panel.inert=phase!=='open';
     s.button.setAttribute('aria-expanded',String(phase==='opening'||phase==='open'));
     window.dispatchEvent(new CustomEvent('kalyna-panel-phase',{detail:{id:s.panel.id,phase}}));
