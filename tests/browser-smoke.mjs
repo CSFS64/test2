@@ -295,6 +295,12 @@ try{
 
   const keyboardGeo=await mobile.locator('#geo-panel').boundingBox();
   assert.ok(keyboardGeo.y+keyboardGeo.height<=mobile.viewportSize().height-270);
+  // The keyboard layout is applied on a viewport frame; the chrome fades asynchronously.
+  // Wait for the real final state, not a fixed delay or a relaxed opacity threshold.
+  await mobile.waitForFunction(()=>{
+    const rail=document.getElementById('sidebar'),header=document.querySelector('.top-panel');
+    return getComputedStyle(rail).opacity==='0'&&getComputedStyle(rail).visibility==='hidden'&&rail.inert&&getComputedStyle(header).opacity==='0'&&header.inert;
+  });
   assert.equal(await mobile.locator('#sidebar').evaluate(el=>getComputedStyle(el).opacity),'0');
   await mobile.evaluate(()=>{const vv=window.visualViewport;delete vv.height;document.getElementById('geo-input').blur();vv.dispatchEvent(new Event('resize'));});
   await mobile.waitForFunction(()=>!document.body.classList.contains('keyboard-open'));
