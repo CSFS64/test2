@@ -2,16 +2,16 @@
 // 单位名称
 export const unitNames={
   "all": "全部单位",
-  "magyars-birds": "414旅 · 马扎尔之鸟",
+  "magyars-birds": "414旅 · 马扎尔之翼",
   "fenix": "凤凰",
-  "rarog": "427旅 · Rarog",
+  "rarog": "427旅 · 拉罗格",
   "nemesis": "412旅 · 复仇女神",
   "hawks": "411旅 · 猎鹰",
   "k-2": "20旅 · K-2",
   "achilles": "429旅 · 阿喀琉斯",
-  "raid": "413团 · Raid",
+  "raid": "413团 · 突袭",
   "9-susbr": "第9无人系统旅",
-  "svarog": "424营 · Svarog",
+  "svarog": "424营 · 斯瓦罗格",
   "cons-us-det-ssts": "国家特种运输局无人系统支队",
   "1-cus": "第1无人系统中心"
 };
@@ -75,8 +75,8 @@ export const labels={
   "class_27": "摄像头",
   "class_28": "其他",
   "class_29": "直升机",
-  "class_30": "Geran无人机",
-  "class_31": "Gerbera 无人机",
+  "class_30": "天竺葵系列无人机",
+  "class_31": "非洲菊系列无人机",
   "class_32": "防空导弹及弹炮合一系统",
   "class_33": "高射炮",
   "class_34": "防空系统",
@@ -95,7 +95,7 @@ export const labels={
 export const words={
   "hit": "命中目标",
   "destroyed": "其中摧毁",
-  "personnel": "人员伤亡",
+  "personnel": "命中人员",
   "killed": "其中死亡",
   "wounded": "其中受伤",
   "strike": "打击出动架次",
