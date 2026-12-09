@@ -1,5 +1,5 @@
 // SBS published statistical archive. No private endpoints or live combat feed.
-import {reportDate,beijingClock,officialOptions,rangeFor,selectRecords,aggregate,exportCsv,validArchive,archiveFresh,mergeArchives} from './archive-utils.js?v=12';
+import {reportDate,beijingClock,officialOptions,rangeFor,selectRecords,aggregate,exportCsv,validArchive,archiveFresh,mergeArchives,validPeriodCache,selectOfficialPeriod} from './archive-utils.js?v=13';
 import {historicalPeriods} from './periods.js?v=10';
 import {unitNames,labels,words} from './translations.js?v=12';
 (() => {
@@ -32,6 +32,7 @@ import {unitNames,labels,words} from './translations.js?v=12';
   const fmt=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('zh-CN'):'—';
   const link=(label,url)=>{const a=create('a','sbs-report-link',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
   let chosen='all',archive=null,request=null,active=false,loadedAt=0,cacheMode='local',period='latest',customFrom=reportDate(),customTo=reportDate();
+  const periodCaches=new Map(),periodRequests=new Map(),periodLoadedAt=new Map();
   const dateToggle=document.getElementById('sbs-period-toggle'),unitToggle=document.getElementById('sbs-unit-toggle'),dateMenu=document.getElementById('sbs-period-menu'),dateOptions=document.getElementById('sbs-period-options'),periodLabel=document.getElementById('sbs-period-label'),periodCaption=document.getElementById('sbs-period-caption'),unitLabel=document.getElementById('sbs-selected-unit'),unitIcon=document.getElementById('sbs-selected-icon');
   let openPicker=null,menuKey='',reportDay=reportDate();
   const unitOptions=document.getElementById('sbs-unit-options');
@@ -122,7 +123,7 @@ import {unitNames,labels,words} from './translations.js?v=12';
     if(icon!==null)graphic.style.backgroundImage=`url('assets/sbs/icons/${id}.svg')`;
     graphic.setAttribute('aria-hidden','true');
     button.append(graphic,create('span','sbs-unit-name',name));unitOptions.append(button);buttons.set(id,button);
-    button.addEventListener('click',()=>{chosen=id;for(const [k,b] of buttons)b.setAttribute('aria-pressed',String(k===id));setPicker(null,true);render();});
+    button.addEventListener('click',()=>{chosen=id;for(const [k,b] of buttons)b.setAttribute('aria-pressed',String(k===id));setPicker(null,true);render();void loadPeriods();});
   }
   let countFrame=0,lastAnimatedKey=null,countTargets=[];
   const countNode=(tag,n)=>{
@@ -174,18 +175,25 @@ import {unitNames,labels,words} from './translations.js?v=12';
       }
       report.append(dates);
     }
-    const {from,to}=rangeFor(period,today,customFrom,customTo,records[0]?.date);
-    const selection=selectRecords(records,chosen,from,to);
-    if(!selection.valid||to>today){lastAnimatedKey=null;report.append(create('p','sbs-empty','请选择有效日期范围，结束日期不能晚于今天。'),sourceCard);return}
-    const exact=historicalPeriods.find(r=>r.scope===chosen&&r.from===from&&r.to===to);
+    const requested=rangeFor(period,today,customFrom,customTo,records[0]?.date);
+    const selection=selectRecords(records,chosen,requested.from,requested.to);
+    if(!selection.valid||requested.to>today){lastAnimatedKey=null;report.append(create('p','sbs-empty','请选择有效日期范围，结束日期不能晚于今天。'),sourceCard);return}
+    const localExact=historicalPeriods.find(r=>r.scope===chosen&&r.from===requested.from&&r.to===requested.to);
+    const published=selectOfficialPeriod(periodCaches.get(chosen),chosen,period,today);
+    let exact=published&&(!localExact||published.sourceUpdatedAt>=localExact.sourceUpdatedAt)?published:localExact;
+    // A more recent daily grouping archive must not be overwritten by an older period cache.
+    if(exact&&['latest','yesterday'].includes(period)&&selection.records.some(r=>r.date===exact.from&&r.sourceUpdatedAt>exact.sourceUpdatedAt))exact=null;
+    const {from,to}=exact||requested;
     if(!selection.records.length&&!exact){
       const empty=create('div','sbs-empty');
-      empty.append(create('strong','',unit[1]),create('p','',request&&!archive?'正在读取本地档案…':'尚无已核验的本地历史档案。该时间段没有记录，不代表数值为零。'),link(chosen==='1-cus'?'查看官网单位目录':'查看官方报告',origin+unit[3]));
+      empty.append(create('strong','',unit[1]),create('p','',request&&!archive?'正在读取本地档案…':'尚无已核验的官方统计档案。该时间段没有记录，不代表数值为零。'),link(chosen==='1-cus'?'查看官网单位目录':'查看官方报告',origin+unit[3]));
       lastAnimatedKey=null;report.append(empty,sourceCard);return;
     }
     const found=exact?[exact]:selection.records;
     updateDateLabel(found);
     const result=exact?{summary:exact.summary,rows:exact.rows}:aggregate(found);
+    const reportSource=exact?.source||archive?.source||origin;
+    if(exact&&(from!==requested.from||to!==requested.to)&&!['latest','yesterday'].includes(period))report.append(create('p','sbs-range-gap','官网报告范围：'+from+' 至 '+to+(exact.officialLabel?'（'+exact.officialLabel+'）':'')));
     // Only show a short coverage notice when a selected range is genuinely incomplete.
     if(!exact&&found.length<selection.days)report.append(create('p','sbs-range-gap','所选时段仅 '+found.length+' / '+selection.days+' 天有数据（非完整官方报告）'));
     const top=create('div','sbs-metrics sbs-two');top.append(cell(words.hit,result.summary.hit),cell(words.destroyed,result.summary.destroyed));
@@ -197,14 +205,14 @@ import {unitNames,labels,words} from './translations.js?v=12';
       const button=create('button','', words.export+' '+format);button.type='button';
       button.addEventListener('click',()=>{
         const name='sbs-'+chosen+'-'+from+'_'+to;
-        if(format==='CSV')download(name+'.csv',exportCsv(found,labels,archive.source),'text/csv;charset=utf-8');
-        else download(name+'.json',JSON.stringify({schema:1,source:archive.source,from,to,coverage:{days:selection.days,records:found.length,officialPeriod:!!exact},records:found},null,2),'application/json');
+        if(format==='CSV')download(name+'.csv',exportCsv(found,labels,reportSource),'text/csv;charset=utf-8');
+        else download(name+'.json',JSON.stringify({schema:1,source:reportSource,from,to,coverage:{days:selectRecords([],chosen,from,to).days,records:found.length,officialPeriod:!!exact},records:found},null,2),'application/json');
       });exports.append(button);
     }
 
     const table=create('table','sbs-table'),head=create('thead'),hr=create('tr');
     for(const label of [words.category,words.tableHit,words.destroyed])hr.append(create('th','',label));head.append(hr);table.append(head);
-    const tbody=create('tbody');for(const row of result.rows){if(!labels[row[0]])continue;const tr=create('tr');tr.append(create('th','',labels[row[0]]),countNode('td',row[1]),countNode('td',row[2]));tbody.append(tr)}table.append(tbody);report.append(table,link(words.source,exact?.source||archive.source));
+    const tbody=create('tbody');for(const row of result.rows){if(!labels[row[0]])continue;const tr=create('tr');tr.append(create('th','',labels[row[0]]),countNode('td',row[1]),countNode('td',row[2]));tbody.append(tr)}table.append(tbody);report.append(table,link(words.source,reportSource));
     animateCounts(chosen+'|'+period+'|'+from+'|'+to);
   }
   async function load(){
@@ -246,17 +254,38 @@ import {unitNames,labels,words} from './translations.js?v=12';
       }
     }
   }
+  async function loadPeriods(){
+    const scope=chosen;
+    if(scope==='1-cus'||periodRequests.has(scope)||Date.now()-(periodLoadedAt.get(scope)||0)<60000)return;
+    const old=periodCaches.get(scope);
+    const pending=(async()=>{
+      try{
+        const r=await fetch('https://stats.kalyna.homes/periods.json?scope='+encodeURIComponent(scope),{cache:'no-cache',signal:AbortSignal.timeout(5000)});
+        if(!r.ok)return;
+        const data=await r.json();
+        if(!validPeriodCache(data,scope))return;
+        if(old&&Date.parse(old.sync?.lastAttemptAt)>Date.parse(data.sync?.lastAttemptAt))return;
+        periodCaches.set(scope,data);
+        if(active&&chosen===scope&&JSON.stringify(old)!==JSON.stringify(data)){
+          if(!report.contains(document.activeElement)||!document.activeElement.matches('input,select'))render();
+          else report.addEventListener('focusout',()=>{if(active&&chosen===scope)render()},{once:true});
+        }
+      }catch{}finally{periodRequests.delete(scope);periodLoadedAt.set(scope,Date.now());}
+    })();
+    periodRequests.set(scope,pending);
+    await pending;
+  }
   // Recheck the cached JSON while the statistics panel is visible, not the source API.
   const visible=()=>active&&panel.dataset.motion==='open'&&document.visibilityState==='visible';
-  setInterval(()=>{if(visible())void load()},60000);
+  setInterval(()=>{if(visible()){void load();void loadPeriods();}},60000);
   setInterval(()=>{if(!visible())return;if(reportDay!==reportDate())render();else updateClock();},1000);
-  document.addEventListener('visibilitychange',()=>{if(visible())void load()});
+  document.addEventListener('visibilitychange',()=>{if(visible()){void load();void loadPeriods();}});
   const tabs=[...panel.querySelectorAll('[data-stats-view]')];
   for(const tab of tabs)tab.addEventListener('click',()=>{
     const wasActive=active;active=tab.dataset.statsView==='sbs';if(active&&!wasActive)lastAnimatedKey=null;tabs.forEach(t=>{const on=t===tab;t.classList.toggle('selected',on);t.setAttribute('aria-checked',String(on));t.tabIndex=on?0:-1;});
     territory.classList.toggle('hidden',active);sbs.classList.toggle('hidden',!active);
-    if(active){render();void load();}else{stopCounts();setPicker(null);}
+    if(active){render();void load();void loadPeriods();}else{stopCounts();setPicker(null);}
     panel.dispatchEvent(new Event('glass-measure'));
   });
-  window.addEventListener('kalyna-panel-phase',e=>{if(e.detail.id!=='info-panel')return;if(e.detail.phase==='open'&&active){render();void load();}else if(e.detail.phase==='closing'||e.detail.phase==='closed'){stopCounts();lastAnimatedKey=null;setPicker(null);}});
+  window.addEventListener('kalyna-panel-phase',e=>{if(e.detail.id!=='info-panel')return;if(e.detail.phase==='open'&&active){render();void load();void loadPeriods();}else if(e.detail.phase==='closing'||e.detail.phase==='closed'){stopCounts();lastAnimatedKey=null;setPicker(null);}});
 })();

@@ -1670,7 +1670,8 @@ toGeoJSONFeatureCollection = function(){
 
 /* ===================== 更新列表（静态示例数据） ===================== */
 const updates = [
-  { date: "2026-11-19", summary: "乌克兰国防军继续在Komar和大诺沃西尔卡方向上推进。" },
+  { date: "2026-12-08", summary: "" },
+  { date: "2026-11-23", summary: "乌克兰国防军继续在Komar和大诺沃西尔卡方向上推进。" },
   { date: "2026-11-19", summary: "乌克兰国防军继续在Komar方向上推进。" },
   { date: "2026-08-10", summary: "乌克兰国防军继续在Komar方向上推进。" },
   { date: "2026-07-23", summary: "乌克兰国防军继续在Komar方向上推进。" },
@@ -2432,6 +2433,16 @@ loadAvailableDates().catch(err => { console.error(err); showMessage('地图初�
   }
   const dock=document.getElementById('sidebar');
   if(dock){const body=document.createElement('div');body.className='dock-scroll';while(dock.firstChild)body.appendChild(dock.firstChild);dock.appendChild(body);}
+  // A permanent workspace frame: one navigation rail and one content area.
+  const header=document.querySelector('.top-panel'),timeline=document.querySelector('.control-panel');
+  const context=document.createElement('div');context.id='workspace-context';context.textContent='地图浏览';
+  header.append(context,timeline);
+  const shell=document.createElement('aside');shell.id='workspace-shell';shell.setAttribute('aria-label','地图工作台');
+  const pane=document.createElement('div');pane.id='workspace-pane';
+  dock.before(shell);shell.append(dock,pane);
+  for(const id of ['calendar-popup','update-panel','info-panel','geo-panel','ruler-panel','draw-panel','basemap-panel']){
+    const panel=document.getElementById(id);if(panel)pane.append(panel);
+  }
 })();
 
 // Mobile controls: a deliberate pan/draw switch, so a swipe never accidentally creates a shape.
@@ -2537,7 +2548,7 @@ for(const event of ['pointercancel','lostpointercapture'])mapHost.addEventListen
 window.addEventListener('blur',()=>{cancelTouchStroke();syncTouchMapGestures();});
 const vv=window.visualViewport;
 let viewportFrame=0,keyboardMotion=null,lastKeyboard=0;
-const keyboardChrome=[document.getElementById('sidebar'),document.querySelector('.control-panel'),document.querySelector('.logo-bar')].filter(Boolean);
+const keyboardChrome=[document.getElementById('sidebar'),document.querySelector('.top-panel')].filter(Boolean);
 const keyboardReduced=matchMedia('(prefers-reduced-motion: reduce)');
 function updateMobileViewport(){
   if(viewportFrame)return;
@@ -2548,26 +2559,11 @@ function updateMobileViewport(){
     const wasOpen=document.body.classList.contains('keyboard-open');
     const nextOpen=touchLayout.matches&&keyboard>100&&(document.activeElement===geoInput||wasOpen)&&geoPanel.dataset.motion==='open';
     const changed=wasOpen!==nextOpen;
-    const moving=changed||(nextOpen&&Math.abs(keyboard-lastKeyboard)>2);
-    const animate=moving&&geoPanel.dataset.motion==='open'&&!keyboardReduced.matches&&typeof geoPanel.animate==='function';
-    const from=animate?geoPanel.getBoundingClientRect():null;
-    if(moving&&keyboardMotion){keyboardMotion.cancel();keyboardMotion=null;}
     document.documentElement.style.setProperty('--ui-vh',h+'px');
     document.documentElement.style.setProperty('--ui-keyboard',keyboard+'px');
     document.body.classList.toggle('keyboard-open',nextOpen);
     lastKeyboard=keyboard;
     if(changed)for(const el of keyboardChrome)el.inert=nextOpen;
-    if(from){
-      const to=geoPanel.getBoundingClientRect();
-      if(Math.abs(from.x-to.x)+Math.abs(from.y-to.y)+Math.abs(from.width-to.width)>1){
-        // Animate actual position and width, not a scaled screenshot of the input.
-        // Retarget from the current visible rectangle when the keyboard reports intermediate sizes.
-        const key=r=>({left:r.left+'px',top:r.top+'px',width:r.width+'px',bottom:'auto',transform:'none'});
-        const motion=geoPanel.animate([key(from),key(to)],{duration:changed?240:160,easing:'cubic-bezier(.22,.75,.22,1)',fill:'both'});
-        keyboardMotion=motion;geoPanel.dataset.keyboardMotion='moving';
-        motion.finished.then(()=>{if(keyboardMotion===motion){keyboardMotion=null;motion.cancel();delete geoPanel.dataset.keyboardMotion;geoPanel.dispatchEvent(new Event('glass-measure'));}},()=>{});
-      }else delete geoPanel.dataset.keyboardMotion;
-    }else if(moving)delete geoPanel.dataset.keyboardMotion;
   });
 }
 vv?.addEventListener('resize',updateMobileViewport,{passive:true});
@@ -2591,9 +2587,15 @@ const panelMotion=(()=>{
     ['open-calendar','calendar-popup',()=>openCalendarView(),()=>{}]
   ].map(([buttonId,panelId,onOpen,onClose])=>({button:document.getElementById(buttonId),panel:document.getElementById(panelId),onOpen,onClose})).filter(s=>s.button&&s.panel);
   let current=null,wanted=null,running=false;
+  const workspace=document.getElementById('workspace-shell'),context=document.getElementById('workspace-context');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const setState=(s,phase)=>{
     s.panel.dataset.motion=phase;
+    if(phase==='opening'){
+      workspace.dataset.panel=s.panel.id;
+      context.textContent=s.button.getAttribute('aria-label')||'地图工具';
+    }
+    if(phase==='closed'&&!wanted){delete workspace.dataset.panel;context.textContent='地图浏览';}
     s.panel.inert=phase!=='open';
     s.button.setAttribute('aria-expanded',String(phase==='opening'||phase==='open'));
     window.dispatchEvent(new CustomEvent('kalyna-panel-phase',{detail:{id:s.panel.id,phase}}));
@@ -2615,19 +2617,13 @@ const panelMotion=(()=>{
     request(null);
   }
   async function bubble(s,opening,switching=false){
+    // The frame never grows from a tool button. Only its contents transition.
     const p=s.panel;
-    if(reduced.matches)return;
-    // An early click can land before the deferred glass bundle has initialized.
-    if(opening&&typeof window.kalynaPopupMotion!=='function')await new Promise(resolve=>{
-      const ready=()=>{clearTimeout(timer);window.removeEventListener('kalyna-popup-ready',ready);resolve()};
-      const timer=setTimeout(ready,1200);window.addEventListener('kalyna-popup-ready',ready,{once:true});
+    p.dataset.popupMode='workspace';
+    if(reduced.matches||typeof p.animate!=='function')return;
+    const animation=p.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],{
+      duration:opening?(switching?130:170):90,easing:'ease-out',fill:'both'
     });
-    // The upstream renderer signals its own spring's end. No scaling of the real panel.
-    if(typeof window.kalynaPopupMotion==='function'&&await window.kalynaPopupMotion(s.button,p,opening,switching))return;
-    if(typeof window.kalynaPopupMotion!=='function')p.dataset.popupFailure='glass bundle not ready';
-    if(typeof p.animate!=='function')return;
-    p.dataset.popupMode='fallback';
-    const animation=p.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],{duration:switching?(opening?100:75):(opening?140:120),easing:'ease-out',fill:'both'});
     try{await animation.finished}catch{}finally{animation.cancel()}
   }
   async function drain(){
@@ -2663,7 +2659,7 @@ const panelMotion=(()=>{
     }catch(error){
       console.error('Panel motion:',error);
       if(current){current.onClose();current.panel.classList.add('hidden');setState(current,'closed');}
-      window.kalynaPopupRelease?.();current=wanted=null;
+      window.kalynaPopupRelease?.();current=wanted=null;delete workspace.dataset.panel;context.textContent='地图浏览';
     }finally{
       running=false;
       if(current!==wanted)void drain();
