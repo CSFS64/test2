@@ -259,3 +259,56 @@ body.liquid-workspace{
  .liquid-workspace #sidebar .icon{height:38px;min-height:38px}
 }
 @media(max-width:359px){body.liquid-workspace{--work-header:46px;--work-rail:47px}.liquid-workspace .control-panel button{width:29px}}
+
+/* v10.2: the shared frame is now a layout anchor only.
+   Let the original GlassPopup own the visible panel from first frame to last.
+   Keep the rail's permanent glass separate from the moving outline to avoid
+   double opacity, a prematurely visible rectangle, and clipped spring edges. */
+.liquid-workspace #workspace-shell,
+.liquid-workspace #workspace-shell[data-panel]{
+ background:transparent!important;border:0!important;box-shadow:none!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ pointer-events:none;align-items:flex-start;isolation:auto;gap:4px;
+}
+.liquid-workspace #sidebar{
+ align-self:flex-start;height:auto;flex:0 0 var(--work-rail);
+ background:var(--surface)!important;border:1px solid var(--rim);
+ box-shadow:inset 0 1px 0 #ffffff80,var(--shadow)!important;
+ backdrop-filter:blur(14px) saturate(155%)!important;-webkit-backdrop-filter:blur(14px) saturate(155%)!important;
+ border-radius:28px;isolation:isolate;
+}
+.liquid-workspace #sidebar[data-glass-host]>canvas{display:block!important;opacity:.65}
+.liquid-workspace #workspace-pane{
+ align-self:flex-start;overflow:visible;border:0;background:transparent;
+ pointer-events:none;box-shadow:none;
+}
+.liquid-workspace #workspace-pane :is(#calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel){
+ border-radius:26px;isolation:isolate;z-index:1002;pointer-events:auto;overflow:visible;
+}
+.liquid-workspace #workspace-pane :is(#calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel):is([data-motion=opening],[data-motion=closing]){
+ pointer-events:none!important;
+}
+.liquid-workspace #workspace-pane :is(#calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel):not([data-popup-native]),
+.liquid-workspace #workspace-pane [data-popup-native][data-glass-off]{
+ background:var(--panel)!important;border:1px solid var(--rim)!important;box-shadow:var(--panel-shadow)!important;
+ backdrop-filter:blur(23px) saturate(145%)!important;-webkit-backdrop-filter:blur(23px) saturate(145%)!important;
+}
+.liquid-workspace #workspace-pane [data-popup-native]:not([data-glass-off]){
+ background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+.liquid-workspace #workspace-pane [data-popup-native]>canvas{pointer-events:none!important}
+.liquid-workspace #workspace-pane .popup-live-content{border-radius:inherit;overflow:hidden}
+.liquid-workspace #workspace-pane :is(.calendar-header,.update-header,.panel-header){padding-inline:15px}
+.liquid-workspace #workspace-pane [data-popup-native][data-motion=open]>.popup-live-content{opacity:1!important;clip-path:none!important;filter:none!important;scale:1!important;translate:none!important}
+@media (max-width:700px),(pointer:coarse) and (max-width:1024px){
+ .liquid-workspace #workspace-shell{gap:4px}
+ .liquid-workspace #workspace-pane :is(#calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel){border-radius:24px}
+ .liquid-workspace.keyboard-open #workspace-shell{gap:0}
+ .liquid-workspace.keyboard-open #sidebar{width:0;flex-basis:0;padding:0;border:0;visibility:hidden}
+ .liquid-workspace.keyboard-open #workspace-pane{border-radius:24px}
+ .liquid-workspace #workspace-pane #geo-panel[data-popup-native][data-popup-lite][data-motion=open]:not([data-glass-off]){
+  background:var(--panel)!important;border:1px solid var(--rim)!important;box-shadow:var(--panel-shadow)!important;
+  backdrop-filter:blur(14px) saturate(155%)!important;-webkit-backdrop-filter:blur(14px) saturate(155%)!important;overflow:hidden!important;
+ }
+}
