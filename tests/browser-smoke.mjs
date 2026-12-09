@@ -41,20 +41,19 @@ try{
   await page.goto(url+'/?embed=1');
   assert.equal(await page.evaluate(()=>typeof window.mgrs?.forward),'function','local MGRS library must load');
   await page.waitForFunction(()=>/^\d{4}-\d{2}-\d{2}$/.test(document.querySelector('#current-date').textContent),{},{timeout:30000});
-  await page.waitForFunction(()=>typeof window.kalynaPopupMotion==='function',{},{timeout:15000});
+  await page.waitForFunction(()=>document.querySelector('#workspace-shell')&&document.querySelector('#workspace-pane'));
+  assert.equal(await page.locator('#workspace-shell #sidebar').count(),1);
+  assert.equal(await page.locator('#workspace-shell #workspace-pane').count(),1);
+  assert.ok(await page.locator('#workspace-shell').evaluate(el=>parseFloat(getComputedStyle(el).borderRadius)>20));
+  assert.equal(await page.locator('.top-panel .control-panel').count(),1);
   await page.locator('#open-calendar').click();
   await page.waitForFunction(()=>document.querySelector('#calendar-popup').dataset.motion==='open',{},{timeout:15000});
-  const popupFailure=await page.locator('#calendar-popup').getAttribute('data-popup-failure');
-  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-mode'),'grow','upstream native grow must be used: '+popupFailure);
-  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-rendered'),'true','native canvas must have drawn');
-  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-settled'),'open');
-  assert.equal(await page.locator('#calendar-popup > canvas').count(),1);
-  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-pace'),'normal');
-  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-single-canvas'),'');
-  assert.equal(await page.locator('#open-calendar > canvas').evaluate(el=>getComputedStyle(el).opacity),'0');
-  assert.equal(await page.locator('#calendar-popup > canvas').evaluate(el=>getComputedStyle(el).clipPath),'none');
-  assert.equal(await page.locator('#calendar-popup').evaluate(el=>getComputedStyle(el).overflowY),'visible');
-  assert.equal(await page.locator('#calendar-popup').evaluate(el=>{el.scrollTop=100;el.scrollLeft=100;return el.scrollTop+el.scrollLeft}),0);
+  assert.equal(await page.locator('#calendar-popup').getAttribute('data-popup-mode'),'workspace');
+  assert.equal(await page.locator('#workspace-pane > #calendar-popup').count(),1);
+  assert.equal(await page.locator('#calendar-popup > canvas').count(),0);
+  const frame=await page.locator('#workspace-pane').boundingBox();
+  const calendarBox=await page.locator('#calendar-popup').boundingBox();
+  assert.ok(Math.abs(frame.x-calendarBox.x)<2&&Math.abs(frame.y-calendarBox.y)<2,'calendar must be flush with shared frame');
   assert.equal(await page.locator('.cal-day').count(),42);
   assert.equal(await page.locator('input[type=date]').count(),0);
   assert.ok(await page.locator('.cal-day.available').count()>0);
@@ -90,13 +89,13 @@ try{
   });
   assert.deepEqual(initialSwitch,{oldPhase:'closing',oldVisible:true,nextVisible:false});
   await page.waitForFunction(()=>document.getElementById('update-panel').dataset.motion==='open');
-  assert.equal(await page.locator('#geo-panel').getAttribute('data-popup-exit'),'grow-settled','the old native spring must actually finish before switching');
   assert.equal(await page.locator('#geo-panel').isVisible(),false);
-  assert.equal(await page.locator('#update-panel').getAttribute('data-popup-mode'),'grow');
-  assert.equal(await page.locator('#geo-panel').getAttribute('data-popup-pace'),'switch');
-  assert.equal(await page.locator('#update-panel').getAttribute('data-popup-pace'),'switch');
-  assert.equal(await page.locator('#btn-updates > canvas').evaluate(el=>getComputedStyle(el).opacity),'0');
-  assert.equal(await page.locator('#update-panel > canvas').evaluate(el=>getComputedStyle(el).clipPath),'none');
+  assert.equal(await page.locator('#update-panel').getAttribute('data-popup-mode'),'workspace');
+  assert.equal(await page.locator('#workspace-pane > #update-panel').count(),1);
+  assert.equal(await page.locator('#update-panel > canvas').count(),0);
+  const switchedFrame=await page.locator('#workspace-pane').boundingBox();
+  assert.deepEqual(switchedFrame,frame,'desktop workspace frame must stay in place across tools');
+  assert.equal(await page.locator('#workspace-shell [data-motion] > canvas').count(),0,'content panels must not create their own glass canvases');
   // While one panel is closing, the last requested destination wins.
   await page.evaluate(()=>{
     document.getElementById('btn-geo').click();
@@ -111,7 +110,7 @@ try{
   const oldClosed=trace.phases.findIndex(e=>e.id==='geo-panel'&&e.phase==='closed');
   const nextOpening=trace.phases.findIndex(e=>e.id==='update-panel'&&e.phase==='opening');
   assert.ok(oldClosed>=0&&nextOpening>oldClosed,'serial close/open order: '+JSON.stringify(trace.phases));
-  console.log('Native grow and serial switching verified');
+  console.log('Shared workspace and serial switching verified');
   await page.locator('#btn-basemap').click();
   await page.waitForFunction(()=>document.getElementById('basemap-panel').dataset.motion==='closed');
   await page.locator('#btn-updates').click();
@@ -144,8 +143,8 @@ try{
   await page.waitForFunction(()=>!document.getElementById('geo-input').hasAttribute('aria-invalid'));
   await page.locator('#btn-draw').click();
   await page.waitForFunction(()=>document.querySelector('#draw-panel').dataset.motion==='open');
-  assert.equal(await page.locator('#draw-panel').getAttribute('data-popup-mode'),'grow');
-  assert.equal(await page.locator('#draw-panel').evaluate(el=>getComputedStyle(el).overflowY),'visible');
+  assert.equal(await page.locator('#draw-panel').getAttribute('data-popup-mode'),'workspace');
+  assert.equal(await page.locator('#draw-panel').evaluate(el=>getComputedStyle(el).overflowY),'hidden');
   assert.equal(await page.locator('#draw-panel .panel-scroll').count(),1);
   await page.locator('.draw-tool[data-tool=line]').click();assert.equal(await page.locator('.draw-tool[data-tool=line]').getAttribute('aria-checked'),'true');
   await page.locator('#draw-colors button').nth(3).click();assert.equal(await page.locator('#draw-colors button').nth(3).getAttribute('aria-checked'),'true');
@@ -278,11 +277,12 @@ try{
   assert.equal(await mobile.locator('#sidebar .dock-label:visible').count(),7);
   const rail=await mobile.locator('#sidebar').boundingBox(),timeline=await mobile.locator('.control-panel').boundingBox();
   assert.ok(rail.height>rail.width&&rail.x<20);
-  assert.ok(Math.abs(rail.y+rail.height/2-mobile.viewportSize().height/2)<4,'portrait dock must be vertically centered');
+  const header=await mobile.locator('.top-panel').boundingBox();
+  assert.ok(rail.y>=header.y+header.height&&rail.y-(header.y+header.height)<14,'shared glass surfaces must align with a narrow gap');
   assert.equal(hubBannerRequested,false,'no automatic update banner on mobile');
   assert.equal(await mobile.locator('.leaflet-control-scale').count(),0);
   assert.equal(await mobile.locator('.leaflet-control-attribution').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
-  assert.ok(timeline.y>mobile.viewportSize().height/2);
+  assert.ok(timeline.y<header.y+header.height,'date controls must be inside the header');
   await mobile.locator('#open-calendar').tap();await checkBounds('#calendar-popup');
   await mobile.locator('#close-calendar').tap();
   await mobile.locator('#btn-geo').tap();await checkBounds('#geo-panel');
@@ -295,10 +295,15 @@ try{
     const vv=window.visualViewport;Object.defineProperty(vv,'height',{configurable:true,value:innerHeight-280});vv.dispatchEvent(new Event('resize'));
   });
   await mobile.waitForFunction(()=>document.body.classList.contains('keyboard-open'));
-  await mobile.waitForFunction(()=>document.getElementById('geo-panel').dataset.keyboardMotion==='moving');
-  await mobile.waitForFunction(()=>!document.getElementById('geo-panel').hasAttribute('data-keyboard-motion'));
+
   const keyboardGeo=await mobile.locator('#geo-panel').boundingBox();
   assert.ok(keyboardGeo.y+keyboardGeo.height<=mobile.viewportSize().height-270);
+  // The keyboard layout is applied on a viewport frame; the chrome fades asynchronously.
+  // Wait for the real final state, not a fixed delay or a relaxed opacity threshold.
+  await mobile.waitForFunction(()=>{
+    const rail=document.getElementById('sidebar'),header=document.querySelector('.top-panel');
+    return getComputedStyle(rail).opacity==='0'&&getComputedStyle(rail).visibility==='hidden'&&rail.inert&&getComputedStyle(header).opacity==='0'&&header.inert;
+  });
   assert.equal(await mobile.locator('#sidebar').evaluate(el=>getComputedStyle(el).opacity),'0');
   await mobile.evaluate(()=>{const vv=window.visualViewport;delete vv.height;document.getElementById('geo-input').blur();vv.dispatchEvent(new Event('resize'));});
   await mobile.waitForFunction(()=>!document.body.classList.contains('keyboard-open'));
@@ -308,8 +313,8 @@ try{
   await mobile.waitForFunction(()=>getComputedStyle(document.getElementById('sidebar')).opacity==='1');
   await mobile.locator('#close-geo-panel').tap();
   await mobile.locator('#btn-basemap').tap();await checkBounds('#basemap-panel');
-  assert.equal(await mobile.locator('#basemap-panel').getAttribute('data-popup-lite'),'');
-  assert.equal(await mobile.locator('#basemap-panel').getAttribute('data-popup-mode'),'grow');
+  assert.equal(await mobile.locator('#basemap-panel').getAttribute('data-popup-mode'),'workspace');
+  assert.equal(await mobile.locator('#workspace-pane > #basemap-panel').count(),1);
   const cdp=await mobile.context().newCDPSession(mobile);
   const touch=async(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y,id:1}]});
   const drag=async(from,to)=>{

@@ -1,7 +1,7 @@
 name: Map checks
 on:
   push:
-    branches: [refactor/liquid-glass]
+    branches: [refactor/liquid-glass, refactor/liquid-glass-workspace]
   pull_request:
     branches: [main]
 permissions:
@@ -34,11 +34,11 @@ jobs:
             assets/glass-bundle.js
             assets/mgrs.js
       - name: Save built bundle to preview source branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/refactor/liquid-glass'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/refactor/liquid-glass' || github.ref == 'refs/heads/refactor/liquid-glass-workspace')
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/glass-bundle.js assets/mgrs.js
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Build Liquid Glass preview bundle"
-          git push origin HEAD:refs/heads/refactor/liquid-glass
+          git push origin "HEAD:${GITHUB_REF}"
