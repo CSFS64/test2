@@ -85,3 +85,24 @@ export function officialOptions(today){
   for(let y=year;y>=2025;y--)opts.push(['year:'+y,y===2025?'2025（06.11–12.31）':String(y)]);
   return opts;
 }
+
+// Remote caches are interchangeable; a failure or an older revision must never erase a day.
+export function validArchive(a){
+  return a?.schema===1&&a.source==='https://sbs-group.army/en/subdivision/usf_grouping/?period=daily'&&Array.isArray(a.records)&&a.records.length>0&&a.records.every(r=>r&&typeof r.scope==='string'&&validDate(r.date)&&r.summary&&Array.isArray(r.rows)&&r.rows.every(row=>Array.isArray(row)&&row.length>=3));
+}
+export function archiveFresh(a,now=Date.now()){
+  const time=Date.parse(a?.sync?.lastSuccessfulSyncAt);
+  return a?.sync?.status==='ok'&&Number.isFinite(time)&&time<=now+300000&&now-time<=90*60000&&Array.isArray(a.records)&&a.records.some(r=>r.scope==='all'&&r.date===reportDate(new Date(now)));
+}
+export function mergeArchives(...archives){
+  const valid=archives.filter(validArchive);
+  if(!valid.length)return null;
+  const revision=r=>r.sourceUpdatedAt||r.importedAt||r.importedDate||'';
+  const records=new Map();
+  for(const a of valid)for(const r of a.records){
+    const key=r.scope+'|'+r.date,old=records.get(key);
+    if(!old||(r.status==='final'&&old.status!=='final')||(old.status!=='final'||r.status==='final')&&revision(r)>=revision(old))records.set(key,r);
+  }
+  const newest=valid.reduce((a,b)=>Date.parse(b.sync?.lastAttemptAt||0)>Date.parse(a.sync?.lastAttemptAt||0)?b:a);
+  return {...newest,records:[...records.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.scope.localeCompare(b.scope))};
+}
