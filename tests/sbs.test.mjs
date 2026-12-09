@@ -78,3 +78,17 @@ test('official menu order and period range',()=>{
  assert.deepEqual(rangeFor('year:2025','2026-12-09'),{from:'2025-06-11',to:'2025-12-31'});
  assert.deepEqual(rangeFor('since','2026-12-09'),{from:'2025-06-11',to:'2026-12-09'});
 });
+
+import {validArchive,archiveFresh,mergeArchives} from '../assets/sbs/archive-utils.js';
+test('cache failover preserves historical records and newer source revisions',()=>{
+ const src='https://sbs-group.army/en/subdivision/usf_grouping/?period=daily';
+ const day=(date,rev)=>({scope:'all',date,status:'snapshot',sourceUpdatedAt:rev,summary:{hit:0},rows:[]});
+ const make=(records,at,status='ok')=>({schema:1,source:src,records,sync:{lastAttemptAt:at,lastSuccessfulSyncAt:at,status}});
+ const now=Date.parse('2026-12-09T02:44:24Z'),fresh=make([day('2026-12-09','2026-12-09T02:40:00Z')],'2026-12-09T02:44:24Z'),old=make([day('2026-12-08','2026-12-09T00:01:00Z'),day('2026-12-09','2026-12-09T00:01:00Z')],'2026-12-09T00:06:54Z');
+ assert.equal(validArchive(fresh),true);assert.equal(validArchive({status:'not_initialized'}),false);assert.equal(validArchive(null),false);
+ assert.equal(archiveFresh(fresh,now),true);assert.equal(archiveFresh(old,now),false);assert.equal(archiveFresh(null,now),false);
+ assert.equal(archiveFresh(make(fresh.records,'2026-12-09T02:44:24Z','partial'),now),false);
+ const merged=mergeArchives(fresh,old);assert.equal(merged.records.length,2);
+ assert.equal(merged.records[1].sourceUpdatedAt,'2026-12-09T02:40:00Z');
+ assert.equal(mergeArchives(null,old).records.length,2);
+});

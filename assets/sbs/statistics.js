@@ -1,7 +1,7 @@
 // SBS published statistical archive. No private endpoints or live combat feed.
-import {reportDate,beijingClock,officialOptions,rangeFor,selectRecords,aggregate,exportCsv} from './archive-utils.js?v=10';
+import {reportDate,beijingClock,officialOptions,rangeFor,selectRecords,aggregate,exportCsv,validArchive,archiveFresh,mergeArchives} from './archive-utils.js?v=12';
 import {historicalPeriods} from './periods.js?v=10';
-import {unitNames,labels,words} from './translations.js?v=11';
+import {unitNames,labels,words} from './translations.js?v=12';
 (() => {
   const panel=document.getElementById('info-panel'),territory=document.getElementById('info-content'),sbs=document.getElementById('sbs-content'),report=document.getElementById('sbs-report'),scope=document.getElementById('sbs-scope');
   if(!panel||!territory||!sbs||!report||!scope)return;
@@ -211,24 +211,32 @@ import {unitNames,labels,words} from './translations.js?v=11';
     if(request||archive&&Date.now()-loadedAt<60000)return;
     const old=archive,oldMode=cacheMode;
     request=(async()=>{
-      const remote='https://raw.githubusercontent.com/CSFS64/test2/sbs-cache/archive.json';
-      for(const [url,mode] of [[remote,'remote'],['assets/sbs/archive.json','local']]){
-        if(mode==='local'&&old&&oldMode!=='local')break;
+      async function readCache(url){
         try{
           const r=await fetch(url,{cache:'no-cache',signal:AbortSignal.timeout(5000)});
-          if(!r.ok)continue;
-          const data=await r.json();
-          if(data.schema===1&&Array.isArray(data.records)&&data.source==='https://sbs-group.army/en/subdivision/usf_grouping/?period=daily')return {data,mode};
-        }catch{}
+          if(!r.ok)return null;
+          const data=await r.json();return validArchive(data)?data:null;
+        }catch{return null;}
       }
+      const cloud=await readCache('https://stats.kalyna.homes/archive.json');
+      if(cloud&&archiveFresh(cloud))return {data:mergeArchives(old,cloud),mode:'cloudflare'};
+      const github=await readCache('https://raw.githubusercontent.com/CSFS64/test2/sbs-cache/archive.json');
+      if(cloud||github){
+        const latest=mergeArchives(old,github,cloud);
+        const mode=github&&archiveFresh(github)&&!archiveFresh(cloud)?'remote':cloud?'cloudflare-stale':'remote';
+        return {data:latest,mode};
+      }
+      if(old)return {data:old,mode:'offline'};
+      const local=await readCache('assets/sbs/archive.json');
+      if(local)return {data:local,mode:'local'};
       throw Error('archive unavailable');
     })();
     if(!archive&&active)render();
     try{
       const {data,mode}=await request;
-      archive=data;cacheMode=mode;
+      archive=data;cacheMode=mode;sbs.dataset.cacheMode=mode;
     }catch{
-      if(archive)cacheMode='offline';
+      if(archive){cacheMode='offline';sbs.dataset.cacheMode=cacheMode;}
     }finally{
       request=null;loadedAt=Date.now();
       // No reflow for an unchanged archive, and do not steal focus from date input.

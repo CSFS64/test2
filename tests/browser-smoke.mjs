@@ -1,5 +1,6 @@
 import { chromium, devices } from 'playwright';
 import assert from 'node:assert/strict';
+import {unitNames} from '../assets/sbs/translations.js';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
@@ -157,6 +158,7 @@ try{
   await page.locator('.sbs-table tbody tr').first().waitFor({state:'visible',timeout:15000});
   assert.equal(await page.locator('#sbs-scope .sbs-unit').count(),13);
   assert.equal(await page.locator('.sbs-table tbody tr').count(),28);
+  assert.equal(await page.locator('#sbs-content').getAttribute('data-cache-mode'),'local','both unavailable remote caches must fall back to local archive');
   assert.equal(await page.locator('[data-stats-view=sbs]').innerText(),'无人系统部队');
   assert.equal(await page.locator('#sbs-selected-unit').innerText(),'全部单位');
   assert.equal(await page.locator('#sbs-period-toggle .sbs-picker-icon').count(),0);
@@ -219,7 +221,7 @@ try{
   await page.locator('[data-period=latest]').click();
   await page.locator('#sbs-unit-toggle').click();
   await page.locator('[data-unit=rarog]').click();
-  assert.match(await page.locator('#sbs-selected-unit').innerText(),/Rarog/);
+  assert.equal(await page.locator('#sbs-selected-unit').innerText(),unitNames.rarog);
   assert.match(await page.locator('.sbs-empty').innerText(),/尚无已核验/);
   assert.equal(await page.locator('.sbs-empty a').getAttribute('href'),'https://sbs-group.army/en/subdivision/rarog/');
   await page.locator('#sbs-unit-toggle').click();
