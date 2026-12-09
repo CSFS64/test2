@@ -102,6 +102,6 @@ export const words={
   "recon": "侦察出动架次",
   "category": "类别",
   "tableHit": "命中",
-  "source": "查看统计来源",
+  "source": "无人系统部队《在线计分板》",
   "export": "导出"
 };
