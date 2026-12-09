@@ -1,11 +1,12 @@
 // SBS published statistical archive. No private endpoints or live combat feed.
 import {reportDate,beijingClock,officialOptions,rangeFor,selectRecords,aggregate,exportCsv} from './archive-utils.js?v=10';
 import {historicalPeriods} from './periods.js?v=10';
+import {unitNames,labels,words} from './translations.js?v=11';
 (() => {
   const panel=document.getElementById('info-panel'),territory=document.getElementById('info-content'),sbs=document.getElementById('sbs-content'),report=document.getElementById('sbs-report'),scope=document.getElementById('sbs-scope');
   if(!panel||!territory||!sbs||!report||!scope)return;
   const origin='https://sbs-group.army/';
-  const lastUpdate=document.getElementById('sbs-last-update'),exportArea=document.getElementById('sbs-exports');
+  const lastUpdate=document.getElementById('sbs-last-update'),exportArea=document.getElementById('sbs-exports'),sourceCard=document.getElementById('sbs-usf-card');
   function updateDateLabel(records){
     const latest=records.map(r=>r.sourceUpdatedAt).filter(s=>s&&Number.isFinite(Date.parse(s))).sort().at(-1);
     if(!lastUpdate)return;
@@ -13,22 +14,20 @@ import {historicalPeriods} from './periods.js?v=10';
     else{lastUpdate.removeAttribute('datetime');lastUpdate.textContent='—';}
   }
   const units=[
-    ['all','全部单位',null,'en/subdivision/usf_grouping/?period=daily'],
-    ['magyars-birds','414旅 · 马扎尔之鸟',7,'subdivision/magyars_birds/'],
-    ['fenix','凤凰',4,'en/subdivision/phoenix/'],
-    ['rarog','427旅 · Rarog',10,'en/subdivision/rarog/'],
-    ['nemesis','412旅 · 复仇女神',8,'en/subdivision/nemesis/'],
-    ['hawks','411旅 · 猎鹰',5,'en/subdivision/hawks/'],
-    ['k-2','20旅 · K-2',6,'subdivision/k_2/'],
-    ['achilles','429旅 · 阿喀琉斯',2,'en/subdivision/achilles/'],
-    ['raid','413团 · Raid',9,'en/subdivision/raid/'],
-    ['9-susbr','第9无人系统旅',1,'en/subdivision/9_susbr/'],
-    ['svarog','424营 · Svarog',11,'en/subdivision/svarog/'],
-    ['cons-us-det-ssts','国家特种运输局无人系统支队',3,'en/subdivision/cusd_stss/'],
-    ['1-cus','第1无人系统中心',0,'en/']
+    ["all",unitNames["all"],null,"en/subdivision/usf_grouping/?period=daily"],
+    ["magyars-birds",unitNames["magyars-birds"],7,"subdivision/magyars_birds/"],
+    ["fenix",unitNames["fenix"],4,"en/subdivision/phoenix/"],
+    ["rarog",unitNames["rarog"],10,"en/subdivision/rarog/"],
+    ["nemesis",unitNames["nemesis"],8,"en/subdivision/nemesis/"],
+    ["hawks",unitNames["hawks"],5,"en/subdivision/hawks/"],
+    ["k-2",unitNames["k-2"],6,"subdivision/k_2/"],
+    ["achilles",unitNames["achilles"],2,"en/subdivision/achilles/"],
+    ["raid",unitNames["raid"],9,"en/subdivision/raid/"],
+    ["9-susbr",unitNames["9-susbr"],1,"en/subdivision/9_susbr/"],
+    ["svarog",unitNames["svarog"],11,"en/subdivision/svarog/"],
+    ["cons-us-det-ssts",unitNames["cons-us-det-ssts"],3,"en/subdivision/cusd_stss/"],
+    ["1-cus",unitNames["1-cus"],0,"en/"]
   ];
-  const labels={personnel:'人员',drone_launch:'无人机起飞点',antennas:'天线',sam:'防空导弹及弹炮合一系统',aircraft:'飞机及直升机',vessels:'舰船',power:'能源设施',radar:'雷达、电子侦察及通信系统',ew:'电子战系统',mobile_ew_radar:'车载及便携式雷达、电子战设备',fixed_wing:'固定翼无人机',shahed:'Geran及 Gerbera 无人机',tanks:'坦克',afv:'装甲战斗车辆及输送车',guns:'火炮及榴弹炮',spg:'自行火炮',mortars:'迫击炮',mlrs:'多管火箭炮',vehicles:'运输、工程及特种车辆、油罐车',motorcycles:'摩托车及军用越野车',depots:'弹药、燃料及装备仓库',strategic:'战略基础设施',tactical:'战术基础设施',shelters:'掩体及工事',network:'网络设备及摄像头',multirotor:'多旋翼无人机',ugv:'无人地面车辆',other:'其他'};
-  Object.assign(labels,{"class_1":"坦克","class_2":"装甲战斗车辆及输送车","class_3":"火炮及榴弹炮","class_4":"自行火炮","class_5":"多管火箭炮","class_6":"迫击炮","class_7":"运输、工程及特种车辆、油罐车","class_8":"雷达及瞄准系统（工事）","class_9":"雷达、电子侦察及通信系统","class_10":"电子战系统（工事）","class_11":"电子战系统（设备）","class_12":"电子战系统（车辆）","class_13":"天线","class_14":"网络设备","class_15":"人员","class_16":"战略基础设施","class_17":"战术基础设施","class_18":"摩托车","class_19":"军用越野车","class_20":"仓库","class_21":"掩体","class_22":"防护工事","class_23":"无人机起飞点","class_24":"多旋翼无人机","class_25":"固定翼无人机","class_26":"无人地面车辆","class_27":"摄像头","class_28":"其他","class_29":"直升机","class_30":"Geran无人机","class_31":"Gerbera 无人机","class_32":"防空导弹及弹炮合一系统","class_33":"高射炮","class_34":"防空系统","class_35":"无人航空系统维护设备","class_36":"便携式多管火箭炮","class_37":"无人机控制点","class_38":"前线弹药仓库","class_39":"前线燃料仓库","class_40":"前线物资仓库","class_41":"飞机","class_42":"舰船","class_43":"能源节点"});
   const create=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
   const fmt=n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('zh-CN'):'—';
   const link=(label,url)=>{const a=create('a','sbs-report-link',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a};
@@ -125,12 +124,42 @@ import {historicalPeriods} from './periods.js?v=10';
     button.append(graphic,create('span','sbs-unit-name',name));unitOptions.append(button);buttons.set(id,button);
     button.addEventListener('click',()=>{chosen=id;for(const [k,b] of buttons)b.setAttribute('aria-pressed',String(k===id));setPicker(null,true);render();});
   }
-  const cell=(label,n)=>{const el=create('div','sbs-metric');el.append(create('strong','',fmt(n)),create('span','',label));return el};
+  let countFrame=0,lastAnimatedKey=null,countTargets=[];
+  const countNode=(tag,n)=>{
+    const el=create(tag,'sbs-number',fmt(n));
+    if(Number.isSafeInteger(n)&&n>=0){el.dataset.countTarget=String(n);countTargets.push([el,n]);}
+    return el;
+  };
+  const cell=(label,n)=>{const el=create('div','sbs-metric');el.append(countNode('strong',n),create('span','',label));return el};
+  function animateCounts(key){
+    if(key===lastAnimatedKey||!countTargets.length)return;
+    lastAnimatedKey=key;
+    if(motion.matches)return;
+    const targets=countTargets,started=performance.now(),duration=580;
+    for(const [el,n] of targets)if(n>0)el.textContent='0';
+    report.dataset.counting='true';
+    function tick(now){
+      const p=Math.max(0,Math.min(1,(now-started)/duration)),eased=1-Math.pow(1-p,3);
+      for(const [el,n] of targets){
+        const text=fmt(p===1?n:Math.floor(n*eased));
+        if(el.textContent!==text)el.textContent=text;
+      }
+      if(p<1)countFrame=requestAnimationFrame(tick);
+      else{countFrame=0;delete report.dataset.counting;}
+    }
+    countFrame=requestAnimationFrame(tick);
+  }
+  function stopCounts(){
+    if(countFrame)cancelAnimationFrame(countFrame);
+    countFrame=0;
+    for(const [el,n] of countTargets)el.textContent=fmt(n);
+    countTargets=[];delete report.dataset.counting;
+  }
   function download(name,content,type){
     const url=URL.createObjectURL(new Blob([content],{type})),a=create('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   function render(){
-    report.replaceChildren();exportArea.replaceChildren();exportArea.hidden=true;
+    stopCounts();report.replaceChildren();exportArea.replaceChildren();exportArea.hidden=true;
     updateDateLabel([]);
     const unit=units.find(u=>u[0]===chosen);
     const records=(archive?.records||[]).filter(r=>r.scope===chosen).sort((a,b)=>b.date.localeCompare(a.date));
@@ -147,24 +176,25 @@ import {historicalPeriods} from './periods.js?v=10';
     }
     const {from,to}=rangeFor(period,today,customFrom,customTo,records[0]?.date);
     const selection=selectRecords(records,chosen,from,to);
-    if(!selection.valid||to>today){report.append(create('p','sbs-empty','请选择有效日期范围，结束日期不能晚于今天。'));return}
+    if(!selection.valid||to>today){lastAnimatedKey=null;report.append(create('p','sbs-empty','请选择有效日期范围，结束日期不能晚于今天。'),sourceCard);return}
     const exact=historicalPeriods.find(r=>r.scope===chosen&&r.from===from&&r.to===to);
     if(!selection.records.length&&!exact){
       const empty=create('div','sbs-empty');
       empty.append(create('strong','',unit[1]),create('p','',request&&!archive?'正在读取本地档案…':'尚无已核验的本地历史档案。该时间段没有记录，不代表数值为零。'),link(chosen==='1-cus'?'查看官网单位目录':'查看官方报告',origin+unit[3]));
-      report.append(empty);return;
+      lastAnimatedKey=null;report.append(empty,sourceCard);return;
     }
     const found=exact?[exact]:selection.records;
     updateDateLabel(found);
     const result=exact?{summary:exact.summary,rows:exact.rows}:aggregate(found);
     // Only show a short coverage notice when a selected range is genuinely incomplete.
     if(!exact&&found.length<selection.days)report.append(create('p','sbs-range-gap','所选时段仅 '+found.length+' / '+selection.days+' 天有数据（非完整官方报告）'));
-    const top=create('div','sbs-metrics sbs-two');top.append(cell('命中目标',result.summary.hit),cell('其中摧毁',result.summary.destroyed));
-    const bottom=create('div','sbs-metrics sbs-three');bottom.append(cell('人员伤亡',result.summary.personnel),cell('其中死亡',result.summary.killed),cell('其中受伤',result.summary.wounded));report.append(top,bottom);
-    if(result.summary.strike!==null||result.summary.recon!==null){const flights=create('div','sbs-metrics sbs-two');flights.append(cell('打击出动架次',result.summary.strike),cell('侦察出动架次',result.summary.recon));report.append(flights);}
+    const top=create('div','sbs-metrics sbs-two');top.append(cell(words.hit,result.summary.hit),cell(words.destroyed,result.summary.destroyed));
+    const bottom=create('div','sbs-metrics sbs-three');bottom.append(cell(words.personnel,result.summary.personnel),cell(words.killed,result.summary.killed),cell(words.wounded,result.summary.wounded));report.append(top,bottom);
+    if(result.summary.strike!==null||result.summary.recon!==null){const flights=create('div','sbs-metrics sbs-two');flights.append(cell(words.strike,result.summary.strike),cell(words.recon,result.summary.recon));report.append(flights);}
+    report.append(sourceCard);
     const exports=exportArea;exports.hidden=false;
     for(const format of ['CSV','JSON']){
-      const button=create('button','', '导出 '+format);button.type='button';
+      const button=create('button','', words.export+' '+format);button.type='button';
       button.addEventListener('click',()=>{
         const name='sbs-'+chosen+'-'+from+'_'+to;
         if(format==='CSV')download(name+'.csv',exportCsv(found,labels,archive.source),'text/csv;charset=utf-8');
@@ -173,8 +203,9 @@ import {historicalPeriods} from './periods.js?v=10';
     }
 
     const table=create('table','sbs-table'),head=create('thead'),hr=create('tr');
-    for(const label of ['类别','命中','其中摧毁'])hr.append(create('th','',label));head.append(hr);table.append(head);
-    const tbody=create('tbody');for(const row of result.rows){if(!labels[row[0]])continue;const tr=create('tr');tr.append(create('th','',labels[row[0]]),create('td','',fmt(row[1])),create('td','',fmt(row[2])));tbody.append(tr)}table.append(tbody);report.append(table,link('查看统计来源',exact?.source||archive.source));
+    for(const label of [words.category,words.tableHit,words.destroyed])hr.append(create('th','',label));head.append(hr);table.append(head);
+    const tbody=create('tbody');for(const row of result.rows){if(!labels[row[0]])continue;const tr=create('tr');tr.append(create('th','',labels[row[0]]),countNode('td',row[1]),countNode('td',row[2]));tbody.append(tr)}table.append(tbody);report.append(table,link(words.source,exact?.source||archive.source));
+    animateCounts(chosen+'|'+period+'|'+from+'|'+to);
   }
   async function load(){
     if(request||archive&&Date.now()-loadedAt<60000)return;
@@ -214,10 +245,10 @@ import {historicalPeriods} from './periods.js?v=10';
   document.addEventListener('visibilitychange',()=>{if(visible())void load()});
   const tabs=[...panel.querySelectorAll('[data-stats-view]')];
   for(const tab of tabs)tab.addEventListener('click',()=>{
-    active=tab.dataset.statsView==='sbs';tabs.forEach(t=>{const on=t===tab;t.classList.toggle('selected',on);t.setAttribute('aria-checked',String(on));t.tabIndex=on?0:-1;});
+    const wasActive=active;active=tab.dataset.statsView==='sbs';if(active&&!wasActive)lastAnimatedKey=null;tabs.forEach(t=>{const on=t===tab;t.classList.toggle('selected',on);t.setAttribute('aria-checked',String(on));t.tabIndex=on?0:-1;});
     territory.classList.toggle('hidden',active);sbs.classList.toggle('hidden',!active);
-    if(active){render();void load();}else setPicker(null);
+    if(active){render();void load();}else{stopCounts();setPicker(null);}
     panel.dispatchEvent(new Event('glass-measure'));
   });
-  window.addEventListener('kalyna-panel-phase',e=>{if(e.detail.id!=='info-panel')return;if(e.detail.phase==='open'&&active){render();void load();}else if(e.detail.phase==='closing'||e.detail.phase==='closed')setPicker(null);});
+  window.addEventListener('kalyna-panel-phase',e=>{if(e.detail.id!=='info-panel')return;if(e.detail.phase==='open'&&active){render();void load();}else if(e.detail.phase==='closing'||e.detail.phase==='closed'){stopCounts();lastAnimatedKey=null;setPicker(null);}});
 })();
