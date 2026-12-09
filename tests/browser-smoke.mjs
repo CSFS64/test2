@@ -203,7 +203,15 @@ try{
   assert.equal(await page.locator('.sbs-table tbody tr').count(),43);
   assert.equal(await page.locator('.sbs-range-gap').count(),0);
   assert.equal(await page.locator('.sbs-usf-card').isVisible(),true);
-  assert.ok(await page.locator('#sbs-exports').evaluate(e=>e.previousElementSibling.classList.contains('sbs-usf-card')));
+  assert.ok(await page.locator('#sbs-usf-card').evaluate(e=>e.previousElementSibling.classList.contains('sbs-metrics')&&e.nextElementSibling.matches('table.sbs-table')),'card goes after summary metrics and before detail table');
+  assert.ok(await page.locator('#sbs-exports').evaluate(e=>e===e.parentElement.lastElementChild),'exports are the last element');
+  await page.waitForFunction(()=>!document.getElementById('sbs-report').hasAttribute('data-counting'));
+  assert.ok(await page.locator('#sbs-report [data-count-target]').evaluateAll(els=>els.length>0&&els.every(e=>e.textContent===Number(e.dataset.countTarget).toLocaleString('zh-CN'))),'animation reaches exact target');
+  await page.locator('#sbs-period-toggle').click();
+  await page.locator('[data-period="month:2026-11"]').click();
+  await page.locator('#sbs-period-toggle').click();
+  await page.locator('[data-period="month:2026-10"]').evaluate(e=>{e.click();const report=document.getElementById('sbs-report');if(!report.hasAttribute('data-counting')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)throw Error('count animation did not start');if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&report.querySelector('[data-count-target]').textContent!=='0')throw Error('count did not start at zero');});
+  await page.waitForFunction(()=>!document.getElementById('sbs-report').hasAttribute('data-counting'));
   const csv=page.waitForEvent('download');
   await page.getByRole('button',{name:'导出 CSV',exact:true}).click();
   assert.match((await csv).suggestedFilename(),/\.csv$/);

@@ -878,3 +878,6 @@ button[aria-busy=true]{opacity:.55;cursor:progress}
 .sbs-usf-card-foot span{color:#ffffffb5;font-size:12px;line-height:1.4}
 .sbs-usf-card-foot a{font-size:12px;color:white;text-decoration:none;padding:9px 13px;border-radius:12px;background:#ffffff2d;white-space:nowrap}
 .sbs-export[hidden]{display:none!important}
+
+/* All animated values keep the original table/metric typography and tabular digits. */
+.sbs-number{font-variant-numeric:tabular-nums}
