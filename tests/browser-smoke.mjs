@@ -1,6 +1,7 @@
 import { chromium, devices } from 'playwright';
 import assert from 'node:assert/strict';
 import {unitNames} from '../assets/sbs/translations.js';
+import {reportDate} from '../assets/sbs/archive-utils.js';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
@@ -224,6 +225,23 @@ try{
   assert.equal(await page.locator('#sbs-selected-unit').innerText(),unitNames.rarog);
   assert.match(await page.locator('.sbs-empty').innerText(),/尚无已核验/);
   assert.equal(await page.locator('.sbs-empty a').getAttribute('href'),'https://sbs-group.army/en/subdivision/rarog/');
+  // Mock a published cache, not the upstream service. The independent unit must render only its own snapshot.
+  const scope='nemesis',reportDay=reportDate(),fake={scope,period:'latest',from:reportDay,to:reportDay,date:reportDay,status:'official-period-snapshot',sourceUpdatedAt:new Date().toISOString(),source:'https://sbs-group.army/api/public/statistics/test',summary:{hit:7,destroyed:0,personnel:0,killed:0,wounded:0,strike:0,recon:0},rows:[['class_1',7,0]]};
+  await page.route('https://stats.kalyna.homes/periods.json?scope=nemesis',route=>route.fulfill({json:{schema:1,scope,periods:[fake],available:['latest']},headers:{'Access-Control-Allow-Origin':'*'}}));
+  let hiddenRequests=0;
+  await page.route('https://stats.kalyna.homes/periods.json?scope=1-cus',route=>{hiddenRequests++;return route.abort();});
+  await page.locator('#sbs-unit-toggle').click();
+  await page.locator('[data-unit=nemesis]').click();
+  await page.locator('.sbs-table tbody tr').first().waitFor({state:'visible'});
+  assert.equal(await page.locator('#sbs-selected-unit').innerText(),unitNames.nemesis);
+  assert.equal(await page.locator('.sbs-table tbody tr').count(),1);
+  await page.waitForFunction(()=>!document.getElementById('sbs-report').hasAttribute('data-counting'));
+  assert.match(await page.locator('.sbs-table tbody tr').innerText(),/7/);
+  await page.locator('#sbs-unit-toggle').click();
+  await page.locator('[data-unit="1-cus"]').click();
+  assert.match(await page.locator('.sbs-empty').innerText(),/不代表数值为零/);
+  assert.equal(await page.locator('.sbs-table').count(),0);
+  assert.equal(hiddenRequests,0);
   await page.locator('#sbs-unit-toggle').click();
   await page.locator('[data-unit=all]').click();
   await page.locator('.sbs-table').waitFor({state:'visible'});

@@ -92,3 +92,22 @@ test('cache failover preserves historical records and newer source revisions',()
  assert.equal(merged.records[1].sourceUpdatedAt,'2026-12-09T02:40:00Z');
  assert.equal(mergeArchives(null,old).records.length,2);
 });
+
+import {validPeriodCache,selectOfficialPeriod} from '../assets/sbs/archive-utils.js';
+test('published period cache selects exact dates and prevents hidden or wrong-unit data',()=>{
+ const today='2026-12-09',scope='sample',src='https://sbs-group.army/api/public/statistics/example';
+ const item=(period,from,to)=>({scope,period,from,to,date:from,status:'official-period-snapshot',sourceUpdatedAt:'2026-12-09T02:30:00Z',source:src,summary:{hit:0,destroyed:0,personnel:0,killed:0,wounded:0,strike:0,recon:0},rows:[]});
+ const periods=[item('latest',today,today),item('yesterday','2026-12-08','2026-12-08'),item('month:2026-11','2026-11-01','2026-11-30'),item('since','2025-11-01',today),item('year:2025','2025-01-01','2025-12-31')];
+ const data={schema:1,scope,periods,available:periods.map(r=>r.period)};
+ assert.equal(validPeriodCache(data,scope),true);
+ assert.equal(selectOfficialPeriod(data,scope,'latest',today),periods[0]);
+ assert.equal(selectOfficialPeriod(data,scope,'latest','2026-12-10'),null);
+ assert.equal(selectOfficialPeriod(data,scope,'yesterday','2026-12-10'),null);
+ assert.equal(selectOfficialPeriod(data,scope,'month:2026-11',today),periods[2]);
+ assert.equal(selectOfficialPeriod(data,scope,'since',today).from,'2025-11-01');
+ assert.equal(selectOfficialPeriod(data,scope,'year:2025',today).from,'2025-01-01');
+ assert.equal(selectOfficialPeriod(data,'other','latest',today),null);
+ assert.equal(validPeriodCache({...data,scope:'1-cus'},'1-cus'),false);
+ assert.equal(selectOfficialPeriod({...data,periods:[{...periods[2],to:'2026-11-29'}]},scope,'month:2026-11',today),null);
+ assert.equal(validPeriodCache({...data,periods:[periods[0],periods[0]]},scope),false);
+});
