@@ -226,7 +226,7 @@ try{
   assert.match(await page.locator('.sbs-empty').innerText(),/尚无已核验/);
   assert.equal(await page.locator('.sbs-empty a').getAttribute('href'),'https://sbs-group.army/en/subdivision/rarog/');
   // Mock a published cache, not the upstream service. The independent unit must render only its own snapshot.
-  const scope='nemesis',day=reportDate(),fake={scope,period:'latest',from:day,to:day,date:day,status:'official-period-snapshot',sourceUpdatedAt:new Date().toISOString(),source:'https://sbs-group.army/api/public/statistics/test',summary:{hit:7,destroyed:0,personnel:0,killed:0,wounded:0,strike:0,recon:0},rows:[['class_1',7,0]]};
+  const scope='nemesis',reportDay=reportDate(),fake={scope,period:'latest',from:reportDay,to:reportDay,date:reportDay,status:'official-period-snapshot',sourceUpdatedAt:new Date().toISOString(),source:'https://sbs-group.army/api/public/statistics/test',summary:{hit:7,destroyed:0,personnel:0,killed:0,wounded:0,strike:0,recon:0},rows:[['class_1',7,0]]};
   await page.route('https://stats.kalyna.homes/periods.json?scope=nemesis',route=>route.fulfill({json:{schema:1,scope,periods:[fake],available:['latest']},headers:{'Access-Control-Allow-Origin':'*'}}));
   let hiddenRequests=0;
   await page.route('https://stats.kalyna.homes/periods.json?scope=1-cus',route=>{hiddenRequests++;return route.abort();});
