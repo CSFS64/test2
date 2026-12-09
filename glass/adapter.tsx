@@ -12,8 +12,8 @@ const mapPage=document.body.classList.contains('map-page');
 const touchLayout=matchMedia('(max-width: 700px), (pointer: coarse) and (max-width: 1024px)');
 const panelSelector='#calendar-popup,#update-panel,#info-panel,#geo-panel,#ruler-panel,#draw-panel,#basemap-panel';
 const workspaceUI=document.body.classList.contains('workspace-ui');
-const selectors=mapPage?(workspaceUI?'.top-panel,#workspace-shell,#map-toast':'#sidebar,.logo-bar,.control-panel,#map-toast'):'.top,.leftInner';
-if(mapPage&&!workspaceUI)installPopupBridge();
+const selectors=mapPage?(workspaceUI?'.top-panel,#sidebar,#map-toast':'#sidebar,.logo-bar,.control-panel,#map-toast'):'.top,.leftInner';
+if(mapPage)installPopupBridge();
 const mount=document.createElement('div');
 mount.hidden=true;document.body.append(mount);
 const root=createRoot(mount);
@@ -33,8 +33,8 @@ function refresh(){
   root.render(<>{targets.map(e=>{
     if(!ids.has(e))ids.set(e,++nextId);
     e.setAttribute('data-glass-host','');
-    const panel=e.matches(panelSelector+",#map-toast,#workspace-shell[data-panel]");
-    const shared=workspaceUI&&e.matches('.top-panel,#workspace-shell');
+    const panel=e.matches(panelSelector+",#map-toast");
+    const shared=workspaceUI&&e.matches('.top-panel,#sidebar');
     return createPortal(<GlassLayer material={shared?"clear":panel?"tinted":"clear"} tint={shared ? .45 : mapPage ? .24 : .68} blur={3} pull={false} swell={false} live={false} optics={shared?optics:panel?panelOptics:optics}/>,e,String(ids.get(e)));
   })}</>);
 }

@@ -2587,7 +2587,7 @@ const panelMotion=(()=>{
     ['open-calendar','calendar-popup',()=>openCalendarView(),()=>{}]
   ].map(([buttonId,panelId,onOpen,onClose])=>({button:document.getElementById(buttonId),panel:document.getElementById(panelId),onOpen,onClose})).filter(s=>s.button&&s.panel);
   let current=null,wanted=null,running=false;
-  // One glass frame survives a switch; only the selected live DOM content changes.
+  // Shared alignment, original GlassPopup grow/return. The layout frame itself never paints a second glass surface.
   const workspace=document.getElementById('workspace-shell'),context=document.getElementById('workspace-context');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const setState=(s,phase)=>{
@@ -2619,13 +2619,19 @@ const panelMotion=(()=>{
     request(null);
   }
   async function bubble(s,opening,switching=false){
-    // The frame never grows from a tool button. Only its contents transition.
     const p=s.panel;
-    p.dataset.popupMode='workspace';
-    if(reduced.matches||typeof p.animate!=='function')return;
-    const animation=p.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],{
-      duration:opening?(switching?130:170):90,easing:'ease-out',fill:'both'
+    if(reduced.matches)return;
+    // An early click can land before the deferred glass bundle has initialized.
+    if(opening&&typeof window.kalynaPopupMotion!=='function')await new Promise(resolve=>{
+      const ready=()=>{clearTimeout(timer);window.removeEventListener('kalyna-popup-ready',ready);resolve()};
+      const timer=setTimeout(ready,1200);window.addEventListener('kalyna-popup-ready',ready,{once:true});
     });
+    // The upstream renderer signals its own spring's end. No scaling of the real panel.
+    if(typeof window.kalynaPopupMotion==='function'&&await window.kalynaPopupMotion(s.button,p,opening,switching))return;
+    if(typeof window.kalynaPopupMotion!=='function')p.dataset.popupFailure='glass bundle not ready';
+    if(typeof p.animate!=='function')return;
+    p.dataset.popupMode='fallback';
+    const animation=p.animate(opening?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],{duration:switching?(opening?100:75):(opening?140:120),easing:'ease-out',fill:'both'});
     try{await animation.finished}catch{}finally{animation.cancel()}
   }
   async function drain(){
