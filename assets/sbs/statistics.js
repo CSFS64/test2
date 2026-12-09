@@ -1,10 +1,11 @@
 // SBS published statistical archive. No private endpoints or live combat feed.
-import {reportDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate,exportCsv} from './archive-utils.js?v=9';
+import {reportDate,beijingClock,officialOptions,rangeFor,selectRecords,aggregate,exportCsv} from './archive-utils.js?v=10';
+import {historicalPeriods} from './periods.js?v=10';
 (() => {
   const panel=document.getElementById('info-panel'),territory=document.getElementById('info-content'),sbs=document.getElementById('sbs-content'),report=document.getElementById('sbs-report'),scope=document.getElementById('sbs-scope');
   if(!panel||!territory||!sbs||!report||!scope)return;
   const origin='https://sbs-group.army/';
-  const lastUpdate=document.getElementById('sbs-last-update');
+  const lastUpdate=document.getElementById('sbs-last-update'),exportArea=document.getElementById('sbs-exports');
   function updateDateLabel(records){
     const latest=records.map(r=>r.sourceUpdatedAt).filter(s=>s&&Number.isFinite(Date.parse(s))).sort().at(-1);
     if(!lastUpdate)return;
@@ -91,18 +92,19 @@ import {reportDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate
     else if(period==='last30')periodLabel.textContent='过去30天';
     else if(period==='custom')periodLabel.textContent=customFrom+' 至 '+customTo;
     else if(period.startsWith('month:'))periodLabel.textContent=monthsLabel(period.slice(6));
+    else if(period==='since')periodLabel.textContent='成立至今';
+    else if(period.startsWith('year:'))periodLabel.textContent=period.slice(5)+'年';
   }
   function updateSelectors(records,today){
     const unit=units.find(u=>u[0]===chosen);
     unitLabel.textContent=unit[1];unitIcon.className=unit[2]===null?'sbs-usf-mark':'sbs-unit-icon';
     unitIcon.textContent='';
-    unitIcon.style.backgroundPosition=unit[2]===null?'':(-(unit[2]%4)*32)+'px '+(-Math.floor(unit[2]/4)*32)+'px';
+    unitIcon.style.backgroundImage=unit[2]===null?'':`url('assets/sbs/icons/${unit[0]}.svg')`;
     // The decorative clock is the current Beijing time, never the source update timestamp.
     const latest=records[0]?.date;
     periodCaption.textContent=period==='latest'?(latest&&latest!==today?'北京时间 · 报告 '+latest:'北京时间'):'官方统计日期（基辅时间）';
     updateClock();
-    const months=availableMonths(archive?.records||[],today);
-    const opts=[['latest','最新档案'],['yesterday','前一日'],['today','今天'],['last30','过去30天'],['custom','自定义时间段'],...months.map(m=>['month:'+m,monthsLabel(m)])];
+    const opts=officialOptions(today);
     const key=JSON.stringify(opts);
     if(key!==menuKey){
       menuKey=key;dateOptions.replaceChildren();
@@ -118,7 +120,7 @@ import {reportDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate
   for(const [id,name,icon] of units){
     const button=create('button','sbs-unit',undefined);button.type='button';button.dataset.unit=id;button.setAttribute('aria-label',name);button.setAttribute('aria-pressed',String(id==='all'));
     const graphic=create('span',icon===null?'sbs-usf-mark':'sbs-unit-icon');
-    if(icon!==null)graphic.style.backgroundPosition=(-(icon%4)*32)+'px '+(-Math.floor(icon/4)*32)+'px';
+    if(icon!==null)graphic.style.backgroundImage=`url('assets/sbs/icons/${id}.svg')`;
     graphic.setAttribute('aria-hidden','true');
     button.append(graphic,create('span','sbs-unit-name',name));unitOptions.append(button);buttons.set(id,button);
     button.addEventListener('click',()=>{chosen=id;for(const [k,b] of buttons)b.setAttribute('aria-pressed',String(k===id));setPicker(null,true);render();});
@@ -128,7 +130,7 @@ import {reportDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate
     const url=URL.createObjectURL(new Blob([content],{type})),a=create('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   function render(){
-    report.replaceChildren();
+    report.replaceChildren();exportArea.replaceChildren();exportArea.hidden=true;
     updateDateLabel([]);
     const unit=units.find(u=>u[0]===chosen);
     const records=(archive?.records||[]).filter(r=>r.scope===chosen).sort((a,b)=>b.date.localeCompare(a.date));
@@ -146,32 +148,33 @@ import {reportDate,beijingClock,availableMonths,rangeFor,selectRecords,aggregate
     const {from,to}=rangeFor(period,today,customFrom,customTo,records[0]?.date);
     const selection=selectRecords(records,chosen,from,to);
     if(!selection.valid||to>today){report.append(create('p','sbs-empty','请选择有效日期范围，结束日期不能晚于今天。'));return}
-    if(!selection.records.length){
+    const exact=historicalPeriods.find(r=>r.scope===chosen&&r.from===from&&r.to===to);
+    if(!selection.records.length&&!exact){
       const empty=create('div','sbs-empty');
       empty.append(create('strong','',unit[1]),create('p','',request&&!archive?'正在读取本地档案…':'尚无已核验的本地历史档案。该时间段没有记录，不代表数值为零。'),link(chosen==='1-cus'?'查看官网单位目录':'查看官方报告',origin+unit[3]));
       report.append(empty);return;
     }
-    const found=selection.records;
+    const found=exact?[exact]:selection.records;
     updateDateLabel(found);
-    const result=aggregate(found);
+    const result=exact?{summary:exact.summary,rows:exact.rows}:aggregate(found);
     // Only show a short coverage notice when a selected range is genuinely incomplete.
-    if(found.length<selection.days)report.append(create('p','sbs-range-gap','所选时段仅 '+found.length+' / '+selection.days+' 天有数据'));
+    if(!exact&&found.length<selection.days)report.append(create('p','sbs-range-gap','所选时段仅 '+found.length+' / '+selection.days+' 天有数据（非完整官方报告）'));
     const top=create('div','sbs-metrics sbs-two');top.append(cell('命中目标',result.summary.hit),cell('其中摧毁',result.summary.destroyed));
     const bottom=create('div','sbs-metrics sbs-three');bottom.append(cell('人员伤亡',result.summary.personnel),cell('其中死亡',result.summary.killed),cell('其中受伤',result.summary.wounded));report.append(top,bottom);
     if(result.summary.strike!==null||result.summary.recon!==null){const flights=create('div','sbs-metrics sbs-two');flights.append(cell('打击出动架次',result.summary.strike),cell('侦察出动架次',result.summary.recon));report.append(flights);}
-    const exports=create('div','sbs-export');
+    const exports=exportArea;exports.hidden=false;
     for(const format of ['CSV','JSON']){
       const button=create('button','', '导出 '+format);button.type='button';
       button.addEventListener('click',()=>{
         const name='sbs-'+chosen+'-'+from+'_'+to;
         if(format==='CSV')download(name+'.csv',exportCsv(found,labels,archive.source),'text/csv;charset=utf-8');
-        else download(name+'.json',JSON.stringify({schema:1,source:archive.source,from,to,coverage:{days:selection.days,records:found.length},records:found},null,2),'application/json');
+        else download(name+'.json',JSON.stringify({schema:1,source:archive.source,from,to,coverage:{days:selection.days,records:found.length,officialPeriod:!!exact},records:found},null,2),'application/json');
       });exports.append(button);
     }
-    report.append(exports);
+
     const table=create('table','sbs-table'),head=create('thead'),hr=create('tr');
     for(const label of ['类别','命中','其中摧毁'])hr.append(create('th','',label));head.append(hr);table.append(head);
-    const tbody=create('tbody');for(const row of result.rows){if(!labels[row[0]])continue;const tr=create('tr');tr.append(create('th','',labels[row[0]]),create('td','',fmt(row[1])),create('td','',fmt(row[2])));tbody.append(tr)}table.append(tbody);report.append(table,link('查看统计来源',archive.source));
+    const tbody=create('tbody');for(const row of result.rows){if(!labels[row[0]])continue;const tr=create('tr');tr.append(create('th','',labels[row[0]]),create('td','',fmt(row[1])),create('td','',fmt(row[2])));tbody.append(tr)}table.append(tbody);report.append(table,link('查看统计来源',exact?.source||archive.source));
   }
   async function load(){
     if(request||archive&&Date.now()-loadedAt<60000)return;

@@ -15,7 +15,7 @@ test('SBS snapshots are dated, sourced and explicitly historical',()=>{
   assert.equal(png.readUInt32BE(16),128);assert.equal(png.readUInt32BE(20),96);
 });
 
-import {utcDate,reportDate,beijingClock,availableMonths,shiftDay,rangeFor,selectRecords,aggregate,exportCsv} from '../assets/sbs/archive-utils.js';
+import {utcDate,reportDate,beijingClock,availableMonths,officialOptions,shiftDay,rangeFor,selectRecords,aggregate,exportCsv} from '../assets/sbs/archive-utils.js';
 test('date arithmetic includes both endpoints',()=>{
   assert.equal(utcDate(new Date('2026-12-08T22:01:00Z')),'2026-12-08');
   assert.equal(shiftDay('2026-03-01',-1),'2026-02-28');
@@ -69,4 +69,12 @@ test('date-label regression from Dec 8 response, without changing UTC timestamps
   assert.equal(r.sourceUpdatedAt,'2026-12-08T22:46:46.569Z');
   assert.equal(normalizeReport(make('prev_day','2026-12-08'),'prev_day',now).date,'2026-12-08');
   assert.throws(()=>normalizeReport(make('daily','2026-12-08'),'daily',now),/expected 2026-12-09, received 2026-12-08/);
+});
+
+test('official menu order and period range',()=>{
+ const opts=officialOptions('2026-12-09');
+ assert.deepEqual(opts.slice(0,4).map(x=>x[0]),['latest','since','yesterday','month:2026-11']);
+ assert.equal(opts.at(-1)[0],'year:2025');
+ assert.deepEqual(rangeFor('year:2025','2026-12-09'),{from:'2025-06-11',to:'2025-12-31'});
+ assert.deepEqual(rangeFor('since','2026-12-09'),{from:'2025-06-11',to:'2026-12-09'});
 });

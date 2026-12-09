@@ -28,6 +28,11 @@ export function rangeFor(period,today,customFrom,customTo,latest){
   if(period==='yesterday'){const d=shiftDay(today,-1);return {from:d,to:d}}
   if(period==='last30')return {from:shiftDay(today,-29),to:today};
   if(period==='custom')return {from:customFrom,to:customTo};
+  if(period==='since')return {from:'2025-06-11',to:today};
+  if(/^year:\d{4}$/.test(period)){
+    const year=period.slice(5),from=year==='2025'?'2025-06-11':year+'-01-01',end=year+'-12-31';
+    return {from,to:end>today?today:end};
+  }
   if(/^month:\d{4}-\d{2}$/.test(period)){
     const from=period.slice(6)+'-01';
     if(!validDate(from)||from>today)return {from:'',to:''};
@@ -71,4 +76,12 @@ export function exportCsv(records,labels,source){
     for(const [k,hit,destroyed] of r.rows||[])lines.push([r.date,r.scope,r.status,k,labels[k]||k,hit,destroyed,(k==='personnel'||k==='class_15')?r.summary.wounded:null,...meta]);
   }
   return '\ufeff'+lines.map(row=>row.map(csvField).join(',')).join('\r\n')+'\r\n';
+}
+
+export function officialOptions(today){
+  const year=Number(today.slice(0,4)),month=Number(today.slice(5,7));
+  const opts=[['latest','当日实时'],['since','成立至今（2025.06.11 至今）'],['yesterday','上一天']];
+  for(let m=month-1;m>=1;m--)opts.push(['month:'+year+'-'+String(m).padStart(2,'0'),m+'月']);
+  for(let y=year;y>=2025;y--)opts.push(['year:'+y,y===2025?'2025（06.11–12.31）':String(y)]);
+  return opts;
 }

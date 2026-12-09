@@ -190,7 +190,7 @@ try{
   await page.locator('#sbs-scope').waitFor({state:'hidden'});
 
   await page.locator('#sbs-period-toggle').click();
-  await page.locator('[data-period=today]').click();
+  await page.locator('[data-period=yesterday]').click();
   assert.match(await page.locator('.sbs-empty').innerText(),/不代表数值为零/);
   await page.locator('#sbs-period-toggle').click();
   await page.locator('[data-period="month:2026-11"]').click();
@@ -198,11 +198,12 @@ try{
   assert.equal(await page.locator('#sbs-period-label').innerText(),'2026年11月');
   assert.match(await page.locator('.sbs-range-gap').innerText(),/1 \/ 30 天/);
   await page.locator('#sbs-period-toggle').click();
-  await page.locator('[data-period=custom]').click();
-  await page.locator('[aria-label="开始日期"]').fill('2026-11-28');
-  await page.locator('[aria-label="结束日期"]').fill('2026-11-30');
+  await page.locator('[data-period="month:2026-10"]').click();
   await page.locator('.sbs-table').waitFor({state:'visible'});
-  assert.match(await page.locator('.sbs-range-gap').innerText(),/1 \/ 3 天/);
+  assert.equal(await page.locator('.sbs-table tbody tr').count(),43);
+  assert.equal(await page.locator('.sbs-range-gap').count(),0);
+  assert.equal(await page.locator('.sbs-usf-card').isVisible(),true);
+  assert.ok(await page.locator('#sbs-exports').evaluate(e=>e.previousElementSibling.classList.contains('sbs-usf-card')));
   const csv=page.waitForEvent('download');
   await page.getByRole('button',{name:'导出 CSV',exact:true}).click();
   assert.match((await csv).suggestedFilename(),/\.csv$/);
