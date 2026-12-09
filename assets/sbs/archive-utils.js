@@ -106,3 +106,32 @@ export function mergeArchives(...archives){
   const newest=valid.reduce((a,b)=>Date.parse(b.sync?.lastAttemptAt||0)>Date.parse(a.sync?.lastAttemptAt||0)?b:a);
   return {...newest,records:[...records.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.scope.localeCompare(b.scope))};
 }
+
+// Validate cached publisher reports independently of the daily archive.
+const periodKeys=/^(latest|yesterday|since|month:\d{4}-\d{2}|year:\d{4})$/;
+export function validPeriodCache(a,scope){
+  if(!a||a.schema!==1||a.scope!==scope||scope==='1-cus'||!Array.isArray(a.available)||!Array.isArray(a.periods)||!a.available.every(k=>typeof k==='string'&&periodKeys.test(k)))return false;
+  const seen=new Set();
+  return a.periods.every(r=>{
+    if(!r||r.scope!==scope||!a.available.includes(r.period)||seen.has(r.period)||!validDate(r.from)||!validDate(r.to)||r.from>r.to||r.date!==r.from||r.status!=='official-period-snapshot'||!Number.isFinite(Date.parse(r.sourceUpdatedAt))||typeof r.source!=='string'||!r.source.startsWith('https://sbs-group.army/api/public/statistics/')||!r.summary||!SUM_KEYS.every(k=>validCount(r.summary[k]))||!Array.isArray(r.rows)||!r.rows.every(row=>Array.isArray(row)&&row.length===3&&typeof row[0]==='string'&&validCount(row[1])&&validCount(row[2])&&row[2]<=row[1]))return false;
+    seen.add(r.period);return true;
+  });
+}
+export function selectOfficialPeriod(cache,scope,period,today){
+  if(!validPeriodCache(cache,scope)||!validDate(today))return null;
+  const r=cache.periods.find(r=>r.period===period);
+  if(!r||r.to>today)return null;
+  if(period==='latest'||period==='yesterday'){
+    const day=period==='latest'?today:shiftDay(today,-1);
+    return r.from===day&&r.to===day?r:null;
+  }
+  if(period.startsWith('month:')){
+    const range=rangeFor(period,today);
+    return r.from===range.from&&r.to===range.to?r:null;
+  }
+  if(period.startsWith('year:')){
+    const year=period.slice(5);
+    if(r.from.slice(0,4)!==year||r.to.slice(0,4)!==year||year<today.slice(0,4)&&r.to!==year+'-12-31')return null;
+  }
+  return r;
+}
