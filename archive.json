@@ -2071,9 +2071,9 @@
       "startDate": "2026-12-15T00:00:00.000Z",
       "endDate": "2026-12-15T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-16T05:56:37.478Z",
-      "sourceRevisionAt": "2026-12-16T05:57:18.080Z",
-      "importedAt": "2026-12-16T05:57:38.705Z",
+      "sourceUpdatedAt": "2026-12-16T17:11:00.016Z",
+      "sourceRevisionAt": "2026-12-16T17:11:43.665Z",
+      "importedAt": "2026-12-16T17:15:33.922Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68b4852e792cdf918400daf1",
       "summary": {
         "hit": 990,
@@ -2309,18 +2309,18 @@
       "startDate": "2026-12-16T00:00:00.000Z",
       "endDate": "2026-12-16T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-16T05:56:37.478Z",
-      "sourceRevisionAt": "2026-12-16T05:57:18.024Z",
-      "importedAt": "2026-12-16T05:57:38.706Z",
+      "sourceUpdatedAt": "2026-12-16T17:11:00.016Z",
+      "sourceRevisionAt": "2026-12-16T17:11:43.304Z",
+      "importedAt": "2026-12-16T17:15:33.837Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68fa98652f31834f2e051459",
       "summary": {
-        "hit": 245,
-        "destroyed": 72,
-        "personnel": 33,
-        "killed": 27,
-        "wounded": 6,
-        "strike": 495,
-        "recon": 461
+        "hit": 1719,
+        "destroyed": 603,
+        "personnel": 482,
+        "killed": 148,
+        "wounded": 334,
+        "strike": 3961,
+        "recon": 2021
       },
       "rows": [
         [
@@ -2330,17 +2330,17 @@
         ],
         [
           "class_2",
-          0,
-          0
+          7,
+          4
         ],
         [
           "class_3",
-          0,
+          3,
           0
         ],
         [
           "class_4",
-          0,
+          1,
           0
         ],
         [
@@ -2355,13 +2355,13 @@
         ],
         [
           "class_7",
-          10,
-          2
+          114,
+          20
         ],
         [
           "class_8",
-          0,
-          0
+          7,
+          6
         ],
         [
           "class_9",
@@ -2370,8 +2370,8 @@
         ],
         [
           "class_10",
-          2,
-          1
+          11,
+          5
         ],
         [
           "class_11",
@@ -2380,27 +2380,27 @@
         ],
         [
           "class_12",
-          1,
-          0
+          11,
+          1
         ],
         [
           "class_13",
-          12,
-          5
+          110,
+          64
         ],
         [
           "class_14",
-          0,
-          0
+          9,
+          3
         ],
         [
           "class_15",
-          33,
-          27
+          482,
+          148
         ],
         [
           "class_16",
-          0,
+          1,
           0
         ],
         [
@@ -2410,28 +2410,28 @@
         ],
         [
           "class_18",
+          58,
+          15
+        ],
+        [
+          "class_19",
           1,
           0
         ],
         [
-          "class_19",
-          0,
-          0
-        ],
-        [
           "class_20",
-          3,
-          2
+          21,
+          12
         ],
         [
           "class_21",
-          40,
-          0
+          265,
+          9
         ],
         [
           "class_22",
-          75,
-          1
+          204,
+          8
         ],
         [
           "class_23",
@@ -2440,18 +2440,18 @@
         ],
         [
           "class_24",
-          21,
-          21
+          90,
+          86
         ],
         [
           "class_25",
-          10,
-          10
+          212,
+          206
         ],
         [
           "class_26",
-          0,
-          0
+          7,
+          2
         ],
         [
           "class_27",
@@ -2460,8 +2460,8 @@
         ],
         [
           "class_28",
-          3,
-          2
+          31,
+          12
         ],
         [
           "class_29",
@@ -2480,7 +2480,7 @@
         ],
         [
           "class_32",
-          0,
+          1,
           0
         ],
         [
@@ -2500,12 +2500,12 @@
         ],
         [
           "class_36",
-          0,
-          0
+          2,
+          1
         ],
         [
           "class_37",
-          31,
+          68,
           0
         ],
         [
@@ -2542,8 +2542,8 @@
     }
   ],
   "sync": {
-    "lastAttemptAt": "2026-12-16T05:57:38.706Z",
-    "lastSuccessfulSyncAt": "2026-12-16T05:57:38.706Z",
+    "lastAttemptAt": "2026-12-16T17:15:33.922Z",
+    "lastSuccessfulSyncAt": "2026-12-16T17:15:33.922Z",
     "status": "ok",
     "errors": {}
   }
