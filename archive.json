@@ -2547,18 +2547,18 @@
       "startDate": "2026-12-17T00:00:00.000Z",
       "endDate": "2026-12-17T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-17T22:46:43.223Z",
-      "sourceRevisionAt": "2026-12-17T22:47:31.416Z",
-      "importedAt": "2026-12-17T22:49:07.551Z",
+      "sourceUpdatedAt": "2026-12-18T02:16:39.636Z",
+      "sourceRevisionAt": "2026-12-18T02:17:30.653Z",
+      "importedAt": "2026-12-18T02:20:53.614Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68b4852e792cdf918400daf1",
       "summary": {
-        "hit": 1899,
-        "destroyed": 672,
+        "hit": 1951,
+        "destroyed": 707,
         "personnel": 413,
         "killed": 154,
         "wounded": 259,
-        "strike": 4653,
-        "recon": 2511
+        "strike": 4677,
+        "recon": 2539
       },
       "rows": [
         [
@@ -2608,7 +2608,7 @@
         ],
         [
           "class_10",
-          7,
+          6,
           2
         ],
         [
@@ -2623,12 +2623,12 @@
         ],
         [
           "class_13",
-          136,
-          75
+          139,
+          76
         ],
         [
           "class_14",
-          9,
+          10,
           2
         ],
         [
@@ -2643,7 +2643,7 @@
         ],
         [
           "class_17",
-          5,
+          6,
           0
         ],
         [
@@ -2663,13 +2663,13 @@
         ],
         [
           "class_21",
-          340,
+          348,
           8
         ],
         [
           "class_22",
-          244,
-          2
+          247,
+          3
         ],
         [
           "class_23",
@@ -2678,13 +2678,13 @@
         ],
         [
           "class_24",
-          142,
-          133
+          143,
+          134
         ],
         [
           "class_25",
-          235,
-          230
+          269,
+          263
         ],
         [
           "class_26",
@@ -2743,8 +2743,8 @@
         ],
         [
           "class_37",
-          83,
-          2
+          85,
+          1
         ],
         [
           "class_38",
@@ -2785,18 +2785,18 @@
       "startDate": "2026-12-18T00:00:00.000Z",
       "endDate": "2026-12-18T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-17T22:46:43.223Z",
-      "sourceRevisionAt": "2026-12-17T22:47:31.361Z",
-      "importedAt": "2026-12-17T22:49:07.572Z",
+      "sourceUpdatedAt": "2026-12-18T02:16:39.636Z",
+      "sourceRevisionAt": "2026-12-18T02:17:30.600Z",
+      "importedAt": "2026-12-18T02:20:53.608Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68fa98652f31834f2e051459",
       "summary": {
-        "hit": 1,
-        "destroyed": 1,
+        "hit": 74,
+        "destroyed": 17,
         "personnel": 0,
         "killed": 0,
         "wounded": 0,
-        "strike": 6,
-        "recon": 6
+        "strike": 218,
+        "recon": 205
       },
       "rows": [
         [
@@ -2866,7 +2866,7 @@
         ],
         [
           "class_14",
-          0,
+          1,
           0
         ],
         [
@@ -2896,17 +2896,17 @@
         ],
         [
           "class_20",
-          0,
+          2,
           0
         ],
         [
           "class_21",
-          0,
+          20,
           0
         ],
         [
           "class_22",
-          0,
+          24,
           0
         ],
         [
@@ -2916,17 +2916,17 @@
         ],
         [
           "class_24",
-          1,
-          1
+          9,
+          9
         ],
         [
           "class_25",
-          0,
-          0
+          8,
+          8
         ],
         [
           "class_26",
-          0,
+          2,
           0
         ],
         [
@@ -2981,7 +2981,7 @@
         ],
         [
           "class_37",
-          0,
+          8,
           0
         ],
         [
@@ -3018,8 +3018,8 @@
     }
   ],
   "sync": {
-    "lastAttemptAt": "2026-12-17T22:49:07.572Z",
-    "lastSuccessfulSyncAt": "2026-12-17T22:49:07.572Z",
+    "lastAttemptAt": "2026-12-18T02:20:53.615Z",
+    "lastSuccessfulSyncAt": "2026-12-18T02:20:53.615Z",
     "status": "ok",
     "errors": {}
   }
