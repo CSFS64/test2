@@ -3023,9 +3023,9 @@
       "startDate": "2026-12-19T00:00:00.000Z",
       "endDate": "2026-12-19T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-20T06:21:00.009Z",
-      "sourceRevisionAt": "2026-12-20T06:21:39.056Z",
-      "importedAt": "2026-12-20T06:21:46.678Z",
+      "sourceUpdatedAt": "2026-12-20T13:16:42.999Z",
+      "sourceRevisionAt": "2026-12-20T13:17:27.743Z",
+      "importedAt": "2026-12-20T13:20:50.533Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68b4852e792cdf918400daf1",
       "summary": {
         "hit": 1846,
@@ -3261,18 +3261,18 @@
       "startDate": "2026-12-20T00:00:00.000Z",
       "endDate": "2026-12-20T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-20T06:21:00.009Z",
-      "sourceRevisionAt": "2026-12-20T06:21:38.994Z",
-      "importedAt": "2026-12-20T06:21:46.680Z",
+      "sourceUpdatedAt": "2026-12-20T13:16:42.999Z",
+      "sourceRevisionAt": "2026-12-20T13:17:27.685Z",
+      "importedAt": "2026-12-20T13:20:50.524Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68fa98652f31834f2e051459",
       "summary": {
-        "hit": 229,
-        "destroyed": 111,
-        "personnel": 65,
-        "killed": 39,
-        "wounded": 26,
-        "strike": 600,
-        "recon": 635
+        "hit": 959,
+        "destroyed": 365,
+        "personnel": 332,
+        "killed": 116,
+        "wounded": 216,
+        "strike": 2847,
+        "recon": 1611
       },
       "rows": [
         [
@@ -3287,7 +3287,7 @@
         ],
         [
           "class_3",
-          0,
+          1,
           0
         ],
         [
@@ -3307,8 +3307,8 @@
         ],
         [
           "class_7",
-          9,
-          3
+          35,
+          6
         ],
         [
           "class_8",
@@ -3332,23 +3332,23 @@
         ],
         [
           "class_12",
-          2,
+          3,
           2
         ],
         [
           "class_13",
-          1,
-          0
+          59,
+          40
         ],
         [
           "class_14",
-          0,
-          0
+          4,
+          1
         ],
         [
           "class_15",
-          65,
-          39
+          332,
+          116
         ],
         [
           "class_16",
@@ -3362,8 +3362,8 @@
         ],
         [
           "class_18",
-          0,
-          0
+          12,
+          3
         ],
         [
           "class_19",
@@ -3372,18 +3372,18 @@
         ],
         [
           "class_20",
-          2,
-          1
+          8,
+          3
         ],
         [
           "class_21",
-          16,
-          2
+          129,
+          6
         ],
         [
           "class_22",
-          47,
-          0
+          136,
+          6
         ],
         [
           "class_23",
@@ -3392,18 +3392,18 @@
         ],
         [
           "class_24",
-          28,
-          27
+          77,
+          71
         ],
         [
           "class_25",
-          7,
-          7
+          55,
+          54
         ],
         [
           "class_26",
-          0,
-          0
+          2,
+          1
         ],
         [
           "class_27",
@@ -3412,8 +3412,8 @@
         ],
         [
           "class_28",
-          4,
-          1
+          30,
+          16
         ],
         [
           "class_29",
@@ -3422,13 +3422,13 @@
         ],
         [
           "class_30",
-          1,
-          1
+          9,
+          9
         ],
         [
           "class_31",
-          27,
-          27
+          30,
+          30
         ],
         [
           "class_32",
@@ -3457,7 +3457,7 @@
         ],
         [
           "class_37",
-          17,
+          34,
           0
         ],
         [
@@ -3494,8 +3494,8 @@
     }
   ],
   "sync": {
-    "lastAttemptAt": "2026-12-20T06:21:46.680Z",
-    "lastSuccessfulSyncAt": "2026-12-20T06:21:46.680Z",
+    "lastAttemptAt": "2026-12-20T13:20:50.533Z",
+    "lastSuccessfulSyncAt": "2026-12-20T13:20:50.533Z",
     "status": "ok",
     "errors": {}
   }
