@@ -3261,18 +3261,18 @@
       "startDate": "2026-12-20T00:00:00.000Z",
       "endDate": "2026-12-20T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-20T22:21:00.013Z",
-      "sourceRevisionAt": "2026-12-20T22:21:44.564Z",
-      "importedAt": "2026-12-20T22:25:02.828Z",
+      "sourceUpdatedAt": "2026-12-21T02:01:00.004Z",
+      "sourceRevisionAt": "2026-12-21T02:01:50.851Z",
+      "importedAt": "2026-12-21T02:07:21.493Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68b4852e792cdf918400daf1",
       "summary": {
-        "hit": 1573,
-        "destroyed": 563,
-        "personnel": 466,
-        "killed": 172,
+        "hit": 1600,
+        "destroyed": 574,
+        "personnel": 469,
+        "killed": 175,
         "wounded": 294,
-        "strike": 4310,
-        "recon": 2438
+        "strike": 4367,
+        "recon": 2475
       },
       "rows": [
         [
@@ -3342,13 +3342,13 @@
         ],
         [
           "class_14",
-          20,
-          11
+          25,
+          13
         ],
         [
           "class_15",
-          466,
-          172
+          469,
+          175
         ],
         [
           "class_16",
@@ -3382,7 +3382,7 @@
         ],
         [
           "class_22",
-          229,
+          240,
           5
         ],
         [
@@ -3392,13 +3392,13 @@
         ],
         [
           "class_24",
-          128,
-          122
+          132,
+          126
         ],
         [
           "class_25",
-          89,
-          88
+          90,
+          89
         ],
         [
           "class_26",
@@ -3422,8 +3422,8 @@
         ],
         [
           "class_30",
-          11,
-          11
+          12,
+          12
         ],
         [
           "class_31",
@@ -3457,7 +3457,7 @@
         ],
         [
           "class_37",
-          62,
+          64,
           1
         ],
         [
@@ -3499,18 +3499,18 @@
       "startDate": "2026-12-21T00:00:00.000Z",
       "endDate": "2026-12-21T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-20T22:21:00.013Z",
-      "sourceRevisionAt": "2026-12-20T22:21:44.501Z",
-      "importedAt": "2026-12-20T22:25:02.837Z",
+      "sourceUpdatedAt": "2026-12-21T02:01:00.004Z",
+      "sourceRevisionAt": "2026-12-21T02:01:50.789Z",
+      "importedAt": "2026-12-21T02:07:21.495Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68fa98652f31834f2e051459",
       "summary": {
-        "hit": 0,
-        "destroyed": 0,
-        "personnel": 0,
-        "killed": 0,
-        "wounded": 0,
-        "strike": 0,
-        "recon": 0
+        "hit": 36,
+        "destroyed": 17,
+        "personnel": 8,
+        "killed": 7,
+        "wounded": 1,
+        "strike": 83,
+        "recon": 97
       },
       "rows": [
         [
@@ -3585,8 +3585,8 @@
         ],
         [
           "class_15",
-          0,
-          0
+          8,
+          7
         ],
         [
           "class_16",
@@ -3615,13 +3615,13 @@
         ],
         [
           "class_21",
-          0,
+          3,
           0
         ],
         [
           "class_22",
-          0,
-          0
+          11,
+          1
         ],
         [
           "class_23",
@@ -3630,8 +3630,8 @@
         ],
         [
           "class_24",
-          0,
-          0
+          9,
+          9
         ],
         [
           "class_25",
@@ -3695,7 +3695,7 @@
         ],
         [
           "class_37",
-          0,
+          5,
           0
         ],
         [
@@ -3732,8 +3732,8 @@
     }
   ],
   "sync": {
-    "lastAttemptAt": "2026-12-20T22:25:02.837Z",
-    "lastSuccessfulSyncAt": "2026-12-20T22:25:02.837Z",
+    "lastAttemptAt": "2026-12-21T02:07:21.495Z",
+    "lastSuccessfulSyncAt": "2026-12-21T02:07:21.495Z",
     "status": "ok",
     "errors": {}
   }
