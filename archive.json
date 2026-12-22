@@ -3499,9 +3499,9 @@
       "startDate": "2026-12-21T00:00:00.000Z",
       "endDate": "2026-12-21T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-22T16:46:38.672Z",
-      "sourceRevisionAt": "2026-12-22T16:47:18.672Z",
-      "importedAt": "2026-12-22T16:47:51.787Z",
+      "sourceUpdatedAt": "2026-12-22T21:56:42.575Z",
+      "sourceRevisionAt": "2026-12-22T21:57:21.394Z",
+      "importedAt": "2026-12-22T21:59:17.292Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68b4852e792cdf918400daf1",
       "summary": {
         "hit": 1030,
@@ -3737,18 +3737,18 @@
       "startDate": "2026-12-22T00:00:00.000Z",
       "endDate": "2026-12-22T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-22T16:46:38.672Z",
-      "sourceRevisionAt": "2026-12-22T16:47:18.616Z",
-      "importedAt": "2026-12-22T16:47:51.777Z",
+      "sourceUpdatedAt": "2026-12-22T21:56:42.575Z",
+      "sourceRevisionAt": "2026-12-22T21:57:21.256Z",
+      "importedAt": "2026-12-22T21:59:17.256Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68fa98652f31834f2e051459",
       "summary": {
-        "hit": 1495,
-        "destroyed": 566,
-        "personnel": 388,
-        "killed": 138,
-        "wounded": 250,
-        "strike": 4059,
-        "recon": 2000
+        "hit": 1754,
+        "destroyed": 670,
+        "personnel": 434,
+        "killed": 167,
+        "wounded": 267,
+        "strike": 4606,
+        "recon": 2416
       },
       "rows": [
         [
@@ -3758,7 +3758,7 @@
         ],
         [
           "class_2",
-          8,
+          9,
           4
         ],
         [
@@ -3783,7 +3783,7 @@
         ],
         [
           "class_7",
-          72,
+          76,
           12
         ],
         [
@@ -3808,23 +3808,23 @@
         ],
         [
           "class_12",
-          7,
-          2
+          8,
+          3
         ],
         [
           "class_13",
-          102,
-          44
+          108,
+          46
         ],
         [
           "class_14",
-          4,
+          8,
           2
         ],
         [
           "class_15",
-          388,
-          138
+          434,
+          167
         ],
         [
           "class_16",
@@ -3833,12 +3833,12 @@
         ],
         [
           "class_17",
-          5,
+          6,
           0
         ],
         [
           "class_18",
-          20,
+          21,
           3
         ],
         [
@@ -3848,17 +3848,17 @@
         ],
         [
           "class_20",
-          9,
-          1
+          13,
+          5
         ],
         [
           "class_21",
-          233,
-          10
+          292,
+          13
         ],
         [
           "class_22",
-          207,
+          257,
           2
         ],
         [
@@ -3868,13 +3868,13 @@
         ],
         [
           "class_24",
-          119,
-          111
+          146,
+          138
         ],
         [
           "class_25",
-          229,
-          225
+          267,
+          262
         ],
         [
           "class_26",
@@ -3888,7 +3888,7 @@
         ],
         [
           "class_28",
-          27,
+          29,
           9
         ],
         [
@@ -3898,12 +3898,12 @@
         ],
         [
           "class_30",
-          1,
-          1
+          2,
+          2
         ],
         [
           "class_31",
-          0,
+          1,
           0
         ],
         [
@@ -3933,7 +3933,7 @@
         ],
         [
           "class_37",
-          54,
+          66,
           0
         ],
         [
@@ -3948,7 +3948,7 @@
         ],
         [
           "class_40",
-          1,
+          2,
           0
         ],
         [
@@ -3970,8 +3970,8 @@
     }
   ],
   "sync": {
-    "lastAttemptAt": "2026-12-22T16:47:51.787Z",
-    "lastSuccessfulSyncAt": "2026-12-22T16:47:51.787Z",
+    "lastAttemptAt": "2026-12-22T21:59:17.292Z",
+    "lastSuccessfulSyncAt": "2026-12-22T21:59:17.292Z",
     "status": "ok",
     "errors": {}
   }
