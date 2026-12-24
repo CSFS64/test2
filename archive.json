@@ -3975,9 +3975,9 @@
       "startDate": "2026-12-23T00:00:00.000Z",
       "endDate": "2026-12-23T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-24T10:36:08.051Z",
-      "sourceRevisionAt": "2026-12-24T10:36:51.858Z",
-      "importedAt": "2026-12-24T10:39:57.571Z",
+      "sourceUpdatedAt": "2026-12-24T17:41:00.012Z",
+      "sourceRevisionAt": "2026-12-24T17:41:46.227Z",
+      "importedAt": "2026-12-24T17:46:03.171Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68b4852e792cdf918400daf1",
       "summary": {
         "hit": 1531,
@@ -4213,9 +4213,9 @@
       "startDate": "2026-12-24T00:00:00.000Z",
       "endDate": "2026-12-24T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-24T10:36:08.051Z",
-      "sourceRevisionAt": "2026-12-24T10:36:51.801Z",
-      "importedAt": "2026-12-24T10:39:57.584Z",
+      "sourceUpdatedAt": "2026-12-24T17:41:00.012Z",
+      "sourceRevisionAt": "2026-12-24T17:41:46.175Z",
+      "importedAt": "2026-12-24T17:46:03.206Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68fa98652f31834f2e051459",
       "summary": {
         "hit": 0,
@@ -4224,7 +4224,7 @@
         "killed": 0,
         "wounded": 0,
         "strike": 0,
-        "recon": 781
+        "recon": 1563
       },
       "rows": [
         [
@@ -4446,8 +4446,8 @@
     }
   ],
   "sync": {
-    "lastAttemptAt": "2026-12-24T10:39:57.584Z",
-    "lastSuccessfulSyncAt": "2026-12-24T10:39:57.584Z",
+    "lastAttemptAt": "2026-12-24T17:46:03.206Z",
+    "lastSuccessfulSyncAt": "2026-12-24T17:46:03.206Z",
     "status": "ok",
     "errors": {}
   }
