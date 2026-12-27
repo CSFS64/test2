@@ -4689,9 +4689,9 @@
       "startDate": "2026-12-26T00:00:00.000Z",
       "endDate": "2026-12-26T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-27T14:36:03.519Z",
-      "sourceRevisionAt": "2026-12-27T14:36:39.917Z",
-      "importedAt": "2026-12-27T14:40:30.126Z",
+      "sourceUpdatedAt": "2026-12-27T19:46:07.864Z",
+      "sourceRevisionAt": "2026-12-27T19:46:41.881Z",
+      "importedAt": "2026-12-27T19:48:33.000Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68b4852e792cdf918400daf1",
       "summary": {
         "hit": 1741,
@@ -4927,18 +4927,18 @@
       "startDate": "2026-12-27T00:00:00.000Z",
       "endDate": "2026-12-27T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-27T14:36:03.519Z",
-      "sourceRevisionAt": "2026-12-27T14:36:39.854Z",
-      "importedAt": "2026-12-27T14:40:30.127Z",
+      "sourceUpdatedAt": "2026-12-27T19:46:07.864Z",
+      "sourceRevisionAt": "2026-12-27T19:46:41.803Z",
+      "importedAt": "2026-12-27T19:48:32.968Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68fa98652f31834f2e051459",
       "summary": {
-        "hit": 1055,
-        "destroyed": 426,
-        "personnel": 359,
-        "killed": 190,
-        "wounded": 169,
-        "strike": 2956,
-        "recon": 1268
+        "hit": 1312,
+        "destroyed": 509,
+        "personnel": 433,
+        "killed": 226,
+        "wounded": 207,
+        "strike": 3645,
+        "recon": 1585
       },
       "rows": [
         [
@@ -4948,12 +4948,12 @@
         ],
         [
           "class_2",
-          3,
+          5,
           1
         ],
         [
           "class_3",
-          3,
+          4,
           0
         ],
         [
@@ -4973,7 +4973,7 @@
         ],
         [
           "class_7",
-          52,
+          60,
           16
         ],
         [
@@ -4988,8 +4988,8 @@
         ],
         [
           "class_10",
-          1,
-          0
+          3,
+          1
         ],
         [
           "class_11",
@@ -5003,18 +5003,18 @@
         ],
         [
           "class_13",
-          46,
-          34
+          58,
+          38
         ],
         [
           "class_14",
-          6,
+          9,
           4
         ],
         [
           "class_15",
-          359,
-          190
+          433,
+          226
         ],
         [
           "class_16",
@@ -5028,27 +5028,27 @@
         ],
         [
           "class_18",
-          43,
-          14
+          49,
+          16
         ],
         [
           "class_19",
-          1,
+          2,
           0
         ],
         [
           "class_20",
-          10,
+          11,
           5
         ],
         [
           "class_21",
-          151,
-          2
+          204,
+          6
         ],
         [
           "class_22",
-          146,
+          179,
           4
         ],
         [
@@ -5058,18 +5058,18 @@
         ],
         [
           "class_24",
-          76,
-          72
+          98,
+          94
         ],
         [
           "class_25",
-          55,
-          54
+          64,
+          63
         ],
         [
           "class_26",
-          0,
-          0
+          1,
+          1
         ],
         [
           "class_27",
@@ -5078,8 +5078,8 @@
         ],
         [
           "class_28",
-          51,
-          23
+          59,
+          26
         ],
         [
           "class_29",
@@ -5093,8 +5093,8 @@
         ],
         [
           "class_31",
-          3,
-          3
+          4,
+          4
         ],
         [
           "class_32",
@@ -5123,7 +5123,7 @@
         ],
         [
           "class_37",
-          36,
+          56,
           0
         ],
         [
@@ -5160,8 +5160,8 @@
     }
   ],
   "sync": {
-    "lastAttemptAt": "2026-12-27T14:40:30.127Z",
-    "lastSuccessfulSyncAt": "2026-12-27T14:40:30.127Z",
+    "lastAttemptAt": "2026-12-27T19:48:33.000Z",
+    "lastSuccessfulSyncAt": "2026-12-27T19:48:33.000Z",
     "status": "ok",
     "errors": {}
   }
