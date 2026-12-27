@@ -4689,18 +4689,18 @@
       "startDate": "2026-12-26T00:00:00.000Z",
       "endDate": "2026-12-26T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-27T00:46:03.843Z",
-      "sourceRevisionAt": "2026-12-27T00:46:51.443Z",
-      "importedAt": "2026-12-27T00:50:56.667Z",
+      "sourceUpdatedAt": "2026-12-27T07:11:00.009Z",
+      "sourceRevisionAt": "2026-12-27T07:11:36.847Z",
+      "importedAt": "2026-12-27T07:16:39.736Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68b4852e792cdf918400daf1",
       "summary": {
         "hit": 1741,
-        "destroyed": 672,
-        "personnel": 660,
-        "killed": 317,
+        "destroyed": 673,
+        "personnel": 661,
+        "killed": 318,
         "wounded": 343,
-        "strike": 3234,
-        "recon": 1490
+        "strike": 2950,
+        "recon": 1373
       },
       "rows": [
         [
@@ -4775,12 +4775,12 @@
         ],
         [
           "class_15",
-          660,
-          317
+          661,
+          318
         ],
         [
           "class_16",
-          1,
+          0,
           0
         ],
         [
@@ -4927,18 +4927,18 @@
       "startDate": "2026-12-27T00:00:00.000Z",
       "endDate": "2026-12-27T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2026-12-27T00:46:03.843Z",
-      "sourceRevisionAt": "2026-12-27T00:46:51.388Z",
-      "importedAt": "2026-12-27T00:50:56.668Z",
+      "sourceUpdatedAt": "2026-12-27T07:11:00.009Z",
+      "sourceRevisionAt": "2026-12-27T07:11:36.790Z",
+      "importedAt": "2026-12-27T07:16:39.737Z",
       "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68fa98652f31834f2e051459",
       "summary": {
-        "hit": 28,
-        "destroyed": 12,
-        "personnel": 0,
-        "killed": 0,
-        "wounded": 0,
-        "strike": 115,
-        "recon": 4
+        "hit": 209,
+        "destroyed": 98,
+        "personnel": 51,
+        "killed": 32,
+        "wounded": 19,
+        "strike": 638,
+        "recon": 350
       },
       "rows": [
         [
@@ -4973,8 +4973,8 @@
         ],
         [
           "class_7",
-          0,
-          0
+          2,
+          1
         ],
         [
           "class_8",
@@ -4998,23 +4998,23 @@
         ],
         [
           "class_12",
-          0,
+          1,
           0
         ],
         [
           "class_13",
-          1,
-          0
+          11,
+          8
         ],
         [
           "class_14",
-          1,
-          0
+          3,
+          2
         ],
         [
           "class_15",
-          0,
-          0
+          51,
+          32
         ],
         [
           "class_16",
@@ -5028,8 +5028,8 @@
         ],
         [
           "class_18",
-          0,
-          0
+          6,
+          3
         ],
         [
           "class_19",
@@ -5038,17 +5038,17 @@
         ],
         [
           "class_20",
-          1,
-          0
+          4,
+          1
         ],
         [
           "class_21",
-          2,
-          0
+          20,
+          1
         ],
         [
           "class_22",
-          9,
+          39,
           0
         ],
         [
@@ -5058,13 +5058,13 @@
         ],
         [
           "class_24",
-          11,
-          10
+          40,
+          39
         ],
         [
           "class_25",
-          1,
-          1
+          9,
+          9
         ],
         [
           "class_26",
@@ -5078,8 +5078,8 @@
         ],
         [
           "class_28",
-          1,
-          1
+          4,
+          2
         ],
         [
           "class_29",
@@ -5123,7 +5123,7 @@
         ],
         [
           "class_37",
-          0,
+          18,
           0
         ],
         [
@@ -5160,8 +5160,8 @@
     }
   ],
   "sync": {
-    "lastAttemptAt": "2026-12-27T00:50:56.668Z",
-    "lastSuccessfulSyncAt": "2026-12-27T00:50:56.668Z",
+    "lastAttemptAt": "2026-12-27T07:16:39.737Z",
+    "lastSuccessfulSyncAt": "2026-12-27T07:16:39.737Z",
     "status": "ok",
     "errors": {}
   }
