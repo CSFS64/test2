@@ -6117,10 +6117,10 @@
       "startDate": "2027-01-01T00:00:00.000Z",
       "endDate": "2027-01-01T23:59:59.999Z",
       "status": "snapshot",
-      "sourceUpdatedAt": "2027-01-01T17:21:00.012Z",
-      "sourceRevisionAt": "2027-01-01T17:22:00.822Z",
-      "importedAt": "2027-01-01T17:26:32.254Z",
-      "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68fa98652f31834f2e051459",
+      "sourceUpdatedAt": "2027-01-01T23:36:01.158Z",
+      "sourceRevisionAt": "2027-01-01T23:36:59.488Z",
+      "importedAt": "2027-01-01T23:39:38.919Z",
+      "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68b4852e792cdf918400daf1",
       "summary": {
         "hit": 0,
         "destroyed": 0,
@@ -6128,7 +6128,245 @@
         "killed": 0,
         "wounded": 0,
         "strike": 0,
-        "recon": 1956
+        "recon": 2317
+      },
+      "rows": [
+        [
+          "class_1",
+          0,
+          0
+        ],
+        [
+          "class_2",
+          0,
+          0
+        ],
+        [
+          "class_3",
+          0,
+          0
+        ],
+        [
+          "class_4",
+          0,
+          0
+        ],
+        [
+          "class_5",
+          0,
+          0
+        ],
+        [
+          "class_6",
+          0,
+          0
+        ],
+        [
+          "class_7",
+          0,
+          0
+        ],
+        [
+          "class_8",
+          0,
+          0
+        ],
+        [
+          "class_9",
+          0,
+          0
+        ],
+        [
+          "class_10",
+          0,
+          0
+        ],
+        [
+          "class_11",
+          0,
+          0
+        ],
+        [
+          "class_12",
+          0,
+          0
+        ],
+        [
+          "class_13",
+          0,
+          0
+        ],
+        [
+          "class_14",
+          0,
+          0
+        ],
+        [
+          "class_15",
+          0,
+          0
+        ],
+        [
+          "class_16",
+          0,
+          0
+        ],
+        [
+          "class_17",
+          0,
+          0
+        ],
+        [
+          "class_18",
+          0,
+          0
+        ],
+        [
+          "class_19",
+          0,
+          0
+        ],
+        [
+          "class_20",
+          0,
+          0
+        ],
+        [
+          "class_21",
+          0,
+          0
+        ],
+        [
+          "class_22",
+          0,
+          0
+        ],
+        [
+          "class_23",
+          0,
+          0
+        ],
+        [
+          "class_24",
+          0,
+          0
+        ],
+        [
+          "class_25",
+          0,
+          0
+        ],
+        [
+          "class_26",
+          0,
+          0
+        ],
+        [
+          "class_27",
+          0,
+          0
+        ],
+        [
+          "class_28",
+          0,
+          0
+        ],
+        [
+          "class_29",
+          0,
+          0
+        ],
+        [
+          "class_30",
+          0,
+          0
+        ],
+        [
+          "class_31",
+          0,
+          0
+        ],
+        [
+          "class_32",
+          0,
+          0
+        ],
+        [
+          "class_33",
+          0,
+          0
+        ],
+        [
+          "class_34",
+          0,
+          0
+        ],
+        [
+          "class_35",
+          0,
+          0
+        ],
+        [
+          "class_36",
+          0,
+          0
+        ],
+        [
+          "class_37",
+          0,
+          0
+        ],
+        [
+          "class_38",
+          0,
+          0
+        ],
+        [
+          "class_39",
+          0,
+          0
+        ],
+        [
+          "class_40",
+          0,
+          0
+        ],
+        [
+          "class_41",
+          0,
+          0
+        ],
+        [
+          "class_42",
+          0,
+          0
+        ],
+        [
+          "class_43",
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "all-2027-01-02",
+      "scope": "all",
+      "date": "2027-01-02",
+      "startDate": "2027-01-02T00:00:00.000Z",
+      "endDate": "2027-01-02T23:59:59.999Z",
+      "status": "snapshot",
+      "sourceUpdatedAt": "2027-01-01T23:36:01.158Z",
+      "sourceRevisionAt": "2027-01-01T23:36:59.427Z",
+      "importedAt": "2027-01-01T23:39:38.918Z",
+      "source": "https://sbs-group.army/api/public/statistics/68b0c85589944c4bfb2a5edc/68fa98652f31834f2e051459",
+      "summary": {
+        "hit": 0,
+        "destroyed": 0,
+        "personnel": 0,
+        "killed": 0,
+        "wounded": 0,
+        "strike": 8,
+        "recon": 7
       },
       "rows": [
         [
@@ -6350,8 +6588,8 @@
     }
   ],
   "sync": {
-    "lastAttemptAt": "2027-01-01T17:26:32.255Z",
-    "lastSuccessfulSyncAt": "2027-01-01T17:26:32.255Z",
+    "lastAttemptAt": "2027-01-01T23:39:38.920Z",
+    "lastSuccessfulSyncAt": "2027-01-01T23:39:38.920Z",
     "status": "ok",
     "errors": {}
   }
